@@ -7,7 +7,7 @@ import { money } from "../_orgs/data";
 export { money };
 
 export const TODAY = "2 декабря 2026";
-export const NOW_TIME = "04:12";
+export const NOW_TIME = "09:12";
 
 /** Цена места в месяц — одна на всех, без тарифов (D49). */
 export const SEAT_PRICE = 1200;
@@ -67,7 +67,7 @@ export interface ServerLicense {
 }
 
 export const PAID: ServerLicense = {
-  lastContact: `сегодня, ${NOW_TIME}`,
+  lastContact: `сегодня в ${NOW_TIME}`,
   paidUntil: "31 декабря 2026",
   seats: 10,
   trial: false,
@@ -76,7 +76,7 @@ export const PAID: ServerLicense = {
 };
 
 export const TRIAL_SERVER: ServerLicense = {
-  lastContact: `сегодня, ${NOW_TIME}`,
+  lastContact: `сегодня в ${NOW_TIME}`,
   paidUntil: "6 декабря 2026",
   seats: 3,
   trial: true,
@@ -86,55 +86,6 @@ export const TRIAL_SERVER: ServerLicense = {
 
 /** Жёсткие лимиты пробной лицензии (выданы суперюзером): расход в деньгах на человека. */
 export const TRIAL_LIMITS = { fiveHours: 300, week: 1500 };
-
-/** Последний отправленный отчёт — как ушёл на узел (ARCHITECTURE §21.9). Человек в ошибках — обезличенный номер. */
-export const LAST_REPORT = {
-  at: "2026-12-02T04:12:07Z",
-  chain: "n-8f21c0",
-  clockSkew: false,
-  errors: [
-    {
-      actor: "a3f9c1d2",
-      code: "chat.stream-failed",
-      component: "app",
-      count: 3,
-      firstAt: "2026-12-01T09:40:11Z",
-      frames: ["apps/web/lib/chat/stream.ts:212"],
-      lastAt: "2026-12-01T17:02:45Z",
-      name: "TypeError",
-      provider: "openai-compatible",
-      status: 504,
-    },
-    {
-      actor: "5be07a91",
-      code: "memory.queue-timeout",
-      component: "worker",
-      count: 1,
-      firstAt: "2026-12-02T01:15:30Z",
-      frames: ["apps/worker/src/memory/queue.ts:88"],
-      lastAt: "2026-12-02T01:15:30Z",
-      name: "TimeoutError",
-      status: null,
-    },
-  ],
-  holdersDigest: "sha256:4c1d…e9a0",
-  holdersVersion: 37,
-  installationId: "inst-7f3a21",
-  invited: 2,
-  people: 6,
-  seatsUsed: 8,
-  seq: 412,
-  version: "0.11.5",
-};
-
-export const FIELD_WHY: [string, string][] = [
-  ["installationId, seq, at", "установка, порядок отчётов, сдвиг часов"],
-  ["version", "какие версии живут"],
-  ["seatsUsed, people, invited", "занятые места: люди и приглашения"],
-  ["holdersVersion, holdersDigest", "совпадает ли список мест со списком узла"],
-  ["clockSkew", "часы отстают от времени провайдеров больше чем на сутки"],
-  ["errors", "код, часть системы, класс, файл и строка, провайдер и статус, число раз; человек — номер"],
-];
 
 export const OFF_REASONS = {
   moved: {

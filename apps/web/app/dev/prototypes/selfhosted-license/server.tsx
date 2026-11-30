@@ -19,7 +19,7 @@ import { NoteBar } from "../_orgs/frame";
 import { useProto } from "../memory/frame";
 import { usePhone } from "../privacy/frame";
 import { Center, Page, ServerWindow } from "./frame";
-import { FIELD_WHY, LAST_REPORT, OFF_REASONS, ROLE_LABEL, SEAT_PRICE, TRIAL_LIMITS, UPDATES_ENDED, UPDATES_PRICE, DAYS_IN_MONTH, DAYS_LEFT, money, plural, topUp } from "./data";
+import { OFF_REASONS, ROLE_LABEL, SEAT_PRICE, TRIAL_LIMITS, UPDATES_ENDED, UPDATES_PRICE, DAYS_IN_MONTH, DAYS_LEFT, money, plural, topUp } from "./data";
 import type { Human } from "./data";
 import { useP40State } from "./state";
 
@@ -150,8 +150,8 @@ export const OffScreen = () => {
           <Row label="Оплачено до">
             <span className="tabular-nums">{s.off === "unpaid" ? "30 ноября 2026" : "31 декабря 2026"}</span>
           </Row>
-          <Row label="Последняя связь с узлом">
-            <span className="tabular-nums">сегодня, 04:12</span>
+          <Row label="Последняя связь с Metobe">
+            <span className="tabular-nums">сегодня в 09:12</span>
           </Row>
           <Row label="Версия">
             <span className="tabular-nums">0.11.5</span>
@@ -239,47 +239,6 @@ export const UpdatesScreen = () => {
 
 // ── Лицензия ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const ReportBlock = () => {
-  const r = LAST_REPORT;
-  const json = JSON.stringify(
-    {
-      installationId: r.installationId,
-      seq: r.seq,
-      at: r.at,
-      chain: r.chain,
-      version: r.version,
-      seatsUsed: r.seatsUsed,
-      people: r.people,
-      invited: r.invited,
-      holdersVersion: r.holdersVersion,
-      holdersDigest: r.holdersDigest,
-      clockSkew: r.clockSkew,
-      errors: r.errors,
-    },
-    null,
-    2
-  );
-  return (
-    <div className="flex flex-col gap-3">
-      <pre className="bg-muted/40 max-h-80 overflow-auto rounded-lg border p-3 font-mono text-xs leading-relaxed">{json}</pre>
-      <details className="text-xs">
-        <summary className="text-muted-foreground hover:text-foreground cursor-pointer">Зачем каждое поле</summary>
-        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
-          {FIELD_WHY.map(([k, v]) => (
-            <div className="contents" key={k}>
-              <dt className="font-mono">{k}</dt>
-              <dd className="text-muted-foreground">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      </details>
-      <p className="text-muted-foreground text-xs">
-        Номер у человека обезличенный. Не уходят: тексты ошибок, сообщения, файлы, имена, почты. Хеши почт уходят только при изменении мест и при активации. Отключить отчёт нельзя.
-      </p>
-    </div>
-  );
-};
-
 export const LicenseScreen = ({ dialogOpen }: { dialogOpen?: boolean }) => {
   const s = useP40State();
   const humans = s.humans;
@@ -294,8 +253,8 @@ export const LicenseScreen = ({ dialogOpen }: { dialogOpen?: boolean }) => {
     <ServerWindow active="license" title="Лицензия">
       <Page>
         <div className="flex flex-col gap-3 @md:flex-row @md:items-start @md:justify-between @md:gap-4">
-          <SettingsHeader description="Состояние лицензии сервера, места и что уходит на узел." title="Лицензия" />
-          <Button onClick={() => say("Связь с узлом: отчёт отправлен, лицензия получена")} variant="outline">
+          <SettingsHeader description="Состояние лицензии сервера, места и связь с Metobe." title="Лицензия" />
+          <Button onClick={() => say("Связь с Metobe: лицензия получена")} variant="outline">
             <RefreshCw />
             Проверить сейчас
           </Button>
@@ -338,7 +297,7 @@ export const LicenseScreen = ({ dialogOpen }: { dialogOpen?: boolean }) => {
             </Row>
           </Rows>
         </Section>
-        <Section title="Связь с узлом">
+        <Section title="Связь с Metobe">
           <Rows>
             <Row hint="Сервер работает без связи до этой даты, потом выключается." label="Оплачено до">
               <span className="tabular-nums">{b.paidUntil}</span>
@@ -346,16 +305,16 @@ export const LicenseScreen = ({ dialogOpen }: { dialogOpen?: boolean }) => {
             <Row hint={b.trial ? "У пробной лицензии совпадает с «оплачено до»." : "Релизы, вышедшие не позже этой даты."} label="Обновления до">
               <span className="tabular-nums">{b.updatesUntil}</span>
             </Row>
-            <Row hint="Раз в сутки, всегда от сервера к узлу." label="Последняя связь">
+            <Row hint="Раз в сутки, всегда от сервера к Metobe." label="Последняя связь с Metobe">
               <span className="tabular-nums">{b.lastContact}</span>
             </Row>
             <Row label="Версия сервера">
               <span className="tabular-nums">{b.version}</span>
             </Row>
           </Rows>
-        </Section>
-        <Section meta={<span className="tabular-nums">отчёт № {LAST_REPORT.seq}</span>} title="Последний отчёт узлу">
-          <ReportBlock />
+          <a className="text-muted-foreground hover:text-foreground w-fit text-xs underline underline-offset-2 transition-colors duration-150" href="#">
+            Что сервер отправляет в Metobe
+          </a>
         </Section>
       </Page>
       <AddSeatsDialog open={!!dialogOpen} />
