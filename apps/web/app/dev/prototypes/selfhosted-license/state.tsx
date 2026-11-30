@@ -4,7 +4,7 @@ import { createContext, use, useState } from "react";
 import type { ReactNode } from "react";
 
 import { useProto } from "../memory/frame";
-import { CLIENTS, HUMANS, INVOICES, PAID, PAYMENTS, TRIAL_SERVER, UPDATES_PRICE, clientById } from "./data";
+import { CLIENTS, HUMANS, INVOICES, PAID, PAYMENTS, TRIAL_SERVER, UPDATES_PRICE, clientById, plural } from "./data";
 import type { Client, Human, Invoice, OffWhy, Payment } from "./data";
 
 // Состояние P40: где человек сейчас (экран и окно — в адресе: `scr`, `dlg`, `c`, `who`) и что он поменял руками
@@ -35,7 +35,8 @@ const useP40 = () => {
   const trial = knobs.st === "trial";
   const base = trial ? TRIAL_SERVER : PAID;
 
-  const humans: Human[] = HUMANS.map((h) => ({ ...h, email: emails[h.id] ?? h.email }));
+  // У пробной лицензии 3 места и свои люди: двое включены.
+  const humans: Human[] = (trial ? HUMANS.filter((h) => h.id === "p1" || h.id === "p2") : HUMANS).map((h) => ({ ...h, email: emails[h.id] ?? h.email }));
   const clients: Client[] = CLIENTS.map((c) => {
     let x: Client = { ...c, locks: c.locks.filter((l) => !unlocked.includes(l.id)) };
     const t = trials[c.id];
@@ -61,7 +62,7 @@ const useP40 = () => {
   return {
     addSeats: (n: number, topUp: number) => {
       setExtraSeats((x) => x + n);
-      say(`Добавлено ${n} ${n === 1 ? "место" : "мест"}. Доплата ${new Intl.NumberFormat("ru-RU").format(topUp)} ₽ уйдёт в следующий счёт`);
+      say(`Добавлено ${n} ${plural(n, "место", "места", "мест")}. Доплата ${new Intl.NumberFormat("ru-RU").format(topUp)} ₽ уйдёт в следующий счёт`);
     },
     base,
     changeEmail: (h: Human, email: string) => {

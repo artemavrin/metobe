@@ -204,7 +204,7 @@ export const ClientScreen = () => {
             </div>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 @md:grid-cols-2 @2xl:grid-cols-4">
           <Tile hint={c.locks.length ? `${c.locks.length} заблокировано` : undefined} label="Места" value={`${c.used} из ${c.seats}`} />
           <Tile label="Оплачено до" value={c.paidUntil ?? "—"} />
           <Tile label="Обновления до" value={c.updatesUntil ?? "—"} />
@@ -245,6 +245,22 @@ export const ClientScreen = () => {
           {c.installs.length === 0 ? (
             <p className="text-muted-foreground">Клиент ещё не активировал сервер. Код выдан {c.lastCodeAt ?? "при заведении клиента"}.</p>
           ) : (
+            phone ? (
+              <div className="divide-y rounded-lg border">
+                {c.installs.map((i) => (
+                  <div className="flex flex-col gap-1.5 px-4 py-3" key={i.id}>
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs">{i.id}</span>
+                      {instBadge(i)}
+                    </span>
+                    <span className="text-muted-foreground text-xs">
+                      Активирована {i.activatedAt} · связь {i.lastSeen} · версия {i.version}
+                    </span>
+                    {i.flags.length > 0 && <span className="flex flex-wrap gap-1">{i.flags.map(flagBadge)}</span>}
+                  </div>
+                ))}
+              </div>
+            ) : (
             <div className="overflow-x-auto rounded-lg border">
               <table className="w-full text-sm [&_td]:px-3 [&_td]:py-2.5 [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2 [&_th]:font-normal [&_th]:whitespace-nowrap">
                 <thead className="text-muted-foreground bg-muted/40 text-left text-xs">
@@ -273,6 +289,7 @@ export const ClientScreen = () => {
                 </tbody>
               </table>
             </div>
+            )
           )}
         </Section>
         <Section meta="Узел знает только хеш почты, имени человека не знает" title="Заблокированные места">
@@ -540,6 +557,29 @@ export const BillsScreen = () => {
           </TabsList>
         </Tabs>
         {s.tab === "bills" ? (
+          phone ? (
+            <div className="flex flex-col gap-2">
+              {invoices.map((v) => (
+                <div className="flex flex-col gap-2 rounded-lg border p-3" key={v.id}>
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="font-medium">{clientById(v.clientId).name}</span>
+                    {invoiceBadge(v)}
+                  </span>
+                  <span className="text-muted-foreground text-xs">
+                    {v.no} · {KIND_LABEL[v.kind]} · срок {v.due}
+                  </span>
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="font-medium tabular-nums">{money(v.amount)}</span>
+                    {v.status !== "paid" && (
+                      <Button onClick={() => s.setDlg("pay", v.id)} size="sm" variant="outline">
+                        Оплачен
+                      </Button>
+                    )}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
           <div className="overflow-x-auto rounded-lg border">
             <table className="w-full text-sm [&_td]:px-3 [&_td]:py-2.5 [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2 [&_th]:font-normal [&_th]:whitespace-nowrap">
               <thead className="text-muted-foreground bg-muted/40 text-left text-xs">
@@ -574,6 +614,7 @@ export const BillsScreen = () => {
               </tbody>
             </table>
           </div>
+          )
         ) : s.payments.length === 0 ? (
           <p className="text-muted-foreground">Все платежи разобраны.</p>
         ) : (

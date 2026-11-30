@@ -19,7 +19,7 @@ import { NoteBar } from "../_orgs/frame";
 import { useProto } from "../memory/frame";
 import { usePhone } from "../privacy/frame";
 import { Center, Page, ServerWindow } from "./frame";
-import { FIELD_WHY, LAST_REPORT, OFF_REASONS, ROLE_LABEL, SEAT_PRICE, TODAY, TRIAL_LIMITS, UPDATES_ENDED, UPDATES_PRICE, DAYS_IN_MONTH, DAYS_LEFT, money, plural, topUp } from "./data";
+import { FIELD_WHY, LAST_REPORT, OFF_REASONS, ROLE_LABEL, SEAT_PRICE, TRIAL_LIMITS, UPDATES_ENDED, UPDATES_PRICE, DAYS_IN_MONTH, DAYS_LEFT, money, plural, topUp } from "./data";
 import type { Human } from "./data";
 import { useP40State } from "./state";
 
@@ -295,7 +295,7 @@ export const LicenseScreen = ({ dialogOpen }: { dialogOpen?: boolean }) => {
   return (
     <ServerWindow active="license" title="Лицензия">
       <Page>
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-3 @md:flex-row @md:items-start @md:justify-between @md:gap-4">
           <SettingsHeader description="Состояние лицензии сервера, места и что уходит на узел." title="Лицензия" />
           <Button onClick={() => say("Связь с узлом: отчёт отправлен, лицензия получена")} variant="outline">
             <RefreshCw />
@@ -311,7 +311,7 @@ export const LicenseScreen = ({ dialogOpen }: { dialogOpen?: boolean }) => {
             </AlertDescription>
           </Alert>
         )}
-        <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 @md:grid-cols-2 @2xl:grid-cols-4">
           <Tile hint={b.trial ? "пробная лицензия" : "сервер бессрочно"} label="Состояние" value={b.trial ? "Пробная" : "Работает"} />
           <Tile hint={lockedCount ? `${lockedCount} заблокировано` : undefined} label="Места" value={`${used} из ${bought}`} />
           <Tile label="Оплачено до" value={b.paidUntil} />
@@ -319,10 +319,12 @@ export const LicenseScreen = ({ dialogOpen }: { dialogOpen?: boolean }) => {
         </div>
         <Section
           action={
-            <Button onClick={() => s.go("add")} size="sm">
-              <Plus />
-              Добавить места
-            </Button>
+            s.trial ? undefined : (
+              <Button onClick={() => s.go("add")} size="sm">
+                <Plus />
+                Добавить места
+              </Button>
+            )
           }
           title="Места"
         >
