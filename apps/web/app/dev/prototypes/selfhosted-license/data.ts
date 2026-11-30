@@ -257,7 +257,7 @@ export const CLIENTS: Client[] = [
   },
   {
     billingEmail: "buh@maket.example",
-    ownerChanges: "Частые смены владельца: 5 смен на месте 7c20de за ноябрь.",
+    ownerChanges: "Частые смены людей: 11 смен за ноябрь при 3 местах.",
     id: "maket",
     installs: [
       { activatedAt: "20 ноября 2026", flags: ["owners"], id: "inst-aa03f9", lastSeen: "сегодня, 02:55", silentDays: 0, status: "active", version: "0.11.5" },
@@ -345,7 +345,7 @@ export const FLAG_TITLE: Record<FlagKind, string> = {
 
 export const FLAG_TEXT = (c: Client, i: Installation): Record<FlagKind, string> => ({
   copy: "Похоже на копию: два сервера с одним id. Блокировки нет, решает суперюзер: выдать новый код (прежний перестанет действовать) или оставить как есть.",
-  owners: `${c.ownerChanges ?? "Частые смены владельца."} Порог — больше 3 смен на место за месяц.`,
+  owners: `${c.ownerChanges ?? "Частые смены владельца."} Порог — в среднем больше 3 смен на место за месяц.`,
   silent: `Установка молчит с ${i.lastSeen.split(",")[0]}: ${i.silentDays} ${plural(i.silentDays, "день", "дня", "дней")} без связи.`,
   skew: "Расхождение часов: часы сервера отстают от времени провайдеров моделей больше чем на сутки.",
 });
