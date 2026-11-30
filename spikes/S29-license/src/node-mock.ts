@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { KeyObject } from "node:crypto";
 import { createServer } from "node:https";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import type { Socket } from "node:net";
 
 import { DAY } from "./clock.ts";
 import { signLicense, verifyBody } from "./token.ts";
@@ -46,8 +47,22 @@ const iso = (t: number) => new Date(t).toISOString();
 export class NodeMock {
   orgs = new Map<string, Org>();
   installations = new Map<string, Inst>();
-  /** Firewall on the client's side: every connection is dropped. */
-  closed = false;
+  private sockets = new Set<Socket>();
+  private isClosed = false;
+
+  /** Firewall on the client's side: every connection is dropped, kept-alive ones included. */
+  get closed() {
+    return this.isClosed;
+  }
+
+  set closed(value: boolean) {
+    this.isClosed = value;
+    if (value) {
+      for (const socket of this.sockets) {
+        socket.destroy();
+      }
+    }
+  }
   requests = 0;
 
   constructor(
@@ -228,10 +243,13 @@ export class NodeMock {
 
   server(tls: { key: string; cert: string }) {
     const server = createServer({ cert: tls.cert, key: tls.key }, this.handle);
-    server.on("connection", (socket) => {
-      if (this.closed) {
+    server.on("connection", (socket: Socket) => {
+      if (this.isClosed) {
         socket.destroy();
+        return;
       }
+      this.sockets.add(socket);
+      socket.on("close", () => this.sockets.delete(socket));
     });
     return server;
   }

@@ -54,10 +54,16 @@ describe("license now (§21.3)", () => {
     expect(clock.writes).toBeGreaterThanOrEqual(9);
   });
 
-  it("without net time, a frozen clock freezes now (the honest limit)", () => {
+  it("wall clock frozen, monotonic running: now runs (in-process floor)", () => {
     const { c, clock } = setup();
     clock.tick(T);
-    c.mono += 30 * DAY; // libfaketime freezes the wall clock, the process runs for a month
+    c.mono += 30 * DAY; // libfaketime with FAKETIME_DONT_FAKE_MONOTONIC=1
+    expect(clock.now(T)).toBe(T + 30 * DAY);
+  });
+
+  it("without net time, wall and monotonic both frozen: now freezes (the honest limit)", () => {
+    const { clock } = setup();
+    clock.tick(T); // libfaketime by default fakes CLOCK_MONOTONIC too
     expect(clock.now(T)).toBe(T);
   });
 
@@ -130,5 +136,30 @@ describe("license now (§21.3)", () => {
     c.mono += MINUTE;
     clock.tick(T);
     expect(row.timeHigh).toBe(T + 365 * DAY);
+  });
+});
+
+describe("in-process floor (addition to §21.3)", () => {
+  it("clock set back while the process runs: now keeps running on the monotonic clock", () => {
+    const { c, clock, step } = setup();
+    clock.tick(T);
+    step(2 * DAY);
+    clock.tick(T);
+    c.wall = T - 60 * DAY; // set back, process keeps running
+    step(10 * DAY);
+    c.wall -= 10 * DAY;
+    expect(clock.now(T)).toBe(T + 12 * DAY);
+  });
+
+  it("clock set back and the process restarted: now stands at time_high until the clock catches up (limit)", () => {
+    const { c, clock, row, step } = setup();
+    clock.tick(T);
+    step(2 * DAY);
+    clock.tick(T);
+    c.wall = T - 60 * DAY;
+    const restarted = new LicenseClock(row, { mono: () => 0, wall: () => c.wall });
+    expect(restarted.now(T)).toBe(T + 2 * DAY);
+    c.wall += 30 * DAY; // a month of real time passes
+    expect(restarted.now(T)).toBe(T + 2 * DAY); // still frozen: 30 days of work gained
   });
 });

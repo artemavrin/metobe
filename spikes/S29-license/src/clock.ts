@@ -27,6 +27,11 @@ export const TIME_HIGH_WRITE_EVERY = MINUTE;
 export class LicenseClock {
   /** In-process sample: the last trusted Date and the monotonic reading at that moment. */
   private sample: { time: number; mono: number } | null = null;
+  /**
+   * In-process floor: the last computed "now" and the monotonic reading at that moment. Not in §21.3 — without it
+   * a clock set back while the process runs freezes "now" at time_high instead of letting it run (README).
+   */
+  private floor: { time: number; mono: number } | null = null;
   private lastWriteMono = Number.NEGATIVE_INFINITY;
   /** How many DB writes of time_high happened (rate-limit check). */
   writes = 0;
@@ -49,7 +54,8 @@ export class LicenseClock {
 
   now(issuedAt: number | null): number {
     let now = this.sources.wall();
-    for (const t of [this.store.timeHigh, issuedAt, this.netEstimate()]) {
+    const floor = this.floor ? this.floor.time + (this.sources.mono() - this.floor.mono) : null;
+    for (const t of [this.store.timeHigh, issuedAt, this.netEstimate(), floor]) {
       if (t !== null && t > now) {
         now = t;
       }
@@ -64,6 +70,7 @@ export class LicenseClock {
   tick(issuedAt: number | null): number {
     const now = this.now(issuedAt);
     const mono = this.sources.mono();
+    this.floor = { mono, time: now };
     if (
       (this.store.timeHigh === null || now > this.store.timeHigh) &&
       mono - this.lastWriteMono >= TIME_HIGH_WRITE_EVERY
@@ -98,12 +105,16 @@ export class LicenseClock {
     return net !== null && this.sources.wall() - net > SKEW_LIMIT;
   }
 
-  /** On an accepted license: time_high ≥ issuedAt; more than a day above it — back to issuedAt. */
-  onLicenseAccepted(issuedAt: number) {
+  /**
+   * On an accepted license: time_high ≥ issuedAt; more than `tolerance` above it — back to issuedAt (§21.3: a day).
+   * The in-process floor is dropped as well, or a far-ahead clock would live on in it until restart.
+   */
+  onLicenseAccepted(issuedAt: number, tolerance = DAY) {
     const high = this.store.timeHigh;
-    if (high === null || high < issuedAt || high - issuedAt > DAY) {
+    if (high === null || high < issuedAt || high - issuedAt > tolerance) {
       this.store.timeHigh = issuedAt;
       this.writes += 1;
+      this.floor = null;
     }
   }
 }
