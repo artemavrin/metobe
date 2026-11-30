@@ -1,0 +1,120 @@
+"use client";
+
+import { cn } from "@metobe/ui/lib/utils";
+
+import { Picker } from "../_shared/picker";
+import { Params, ProtoProvider, useProto } from "../memory/frame";
+import { BillsScreen, ClientScreen, ClientsScreen } from "./cloud";
+import { CodeScreen, LicenseScreen, OffScreen, PeopleScreen, UpdatesScreen } from "./server";
+import { P40Provider, useP40State } from "./state";
+
+// P40 · лицензия и главный узел (D49, ORGS-PLAN §14, ARCHITECTURE §21), светлая тема, моковые данные. Сервер клиента:
+// ввод кода, «Лицензия», выключенный сервер с причиной, «Обновления закончились», «Добавить места», «Люди» (место
+// заблокировано до даты, смена почты). Раздел суперюзера: клиенты self-hosted и карточка клиента, счета и «Разобрать».
+// Всё в адресе: `scr=code|license|off|updates|add|people|clients|client|bills`, `st=paid|trial` (лицензия),
+// `why=unpaid|moved|revoked` (выключен), `cs=empty|wrong|unpaid|move|wait` (экран кода), `pl=free|locked` (люди),
+// `c=<клиент>` и `dlg=code|trial|unlock|move` (карточка), `tab=bills|review`, `dlg=pay|match&who=<id>` (счета),
+// `dlg=email&who=<id>` (люди); телефон — `sz=phone`. Все числа и даты выдуманы; «сегодня» — 2 декабря 2026.
+
+const Screen = () => {
+  const s = useP40State();
+  switch (s.scr) {
+    case "code":
+      return <CodeScreen />;
+    case "off":
+      return <OffScreen />;
+    case "updates":
+      return <UpdatesScreen />;
+    case "add":
+      return <LicenseScreen dialogOpen />;
+    case "people":
+      return <PeopleScreen />;
+    case "clients":
+      return <ClientsScreen />;
+    case "client":
+      return <ClientScreen />;
+    case "bills":
+      return <BillsScreen />;
+    default:
+      return <LicenseScreen />;
+  }
+};
+
+const CLOUD: [string, string][] = [
+  ["clients", "клиенты"],
+  ["client", "клиент"],
+  ["bills", "счета"],
+];
+
+const ParamRows = () => {
+  const { knobs, setKnob } = useProto();
+  const scr = knobs.scr ?? "license";
+  const rows: [string, string, [string, string][]][] = [
+    [
+      "scr",
+      "сервер",
+      [
+        ["code", "код"],
+        ["license", "лицензия"],
+        ["add", "места"],
+        ["people", "люди"],
+        ["off", "выключен"],
+        ["updates", "обновления"],
+      ],
+    ],
+  ];
+  if (scr === "code") {
+    rows.push(["cs", "код", [["empty", "пусто"], ["wrong", "неверный"], ["unpaid", "не оплачено"], ["move", "перенос"], ["wait", "ждёт"]]]);
+  }
+  if (scr === "license" || scr === "add") rows.push(["st", "лицензия", [["paid", "обычная"], ["trial", "пробная"]]]);
+  if (scr === "off") rows.push(["why", "причина", [["unpaid", "не оплачено"], ["moved", "перенесён"], ["revoked", "отозван"]]]);
+  if (scr === "people") rows.push(["pl", "места", [["free", "есть свободное"], ["locked", "заблокировано"]]]);
+  if (scr === "client") {
+    rows.push([
+      "c",
+      "клиент",
+      [
+        ["primer", "Пример"],
+        ["obrazets", "Образец"],
+        ["etalon", "Эталон"],
+        ["testov", "Тестов"],
+        ["maket", "Макет"],
+        ["shablon", "Шаблон"],
+        ["osnova", "Основа"],
+        ["zagotovka", "Заготовка"],
+      ],
+    ]);
+  }
+  if (scr === "bills") rows.push(["tab", "вкладка", [["bills", "счета"], ["review", "разобрать"]]]);
+  return (
+    <>
+      <Params rows={rows} />
+      <div className="flex items-center justify-between gap-4">
+        <span>суперюзер</span>
+        <div className="flex gap-1">
+          {CLOUD.map(([value, text]) => (
+            <button
+              aria-pressed={knobs.scr === value}
+              className={cn("rounded-full px-2.5 py-1 transition-colors duration-150", knobs.scr === value ? "bg-white/15 text-white" : "text-white/55 hover:text-white/85")}
+              key={value}
+              onClick={() => setKnob("scr", value)}
+              type="button"
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+};
+
+const SelfHostedLicensePage = () => (
+  <ProtoProvider defaults={{ c: "primer", cs: "empty", dlg: "", pl: "free", scr: "license", st: "paid", tab: "bills", who: "", why: "unpaid" }}>
+    <P40Provider>
+      <Picker params={<ParamRows />} variants={[{ Component: Screen, name: "Экраны" }]} />
+    </P40Provider>
+  </ProtoProvider>
+);
+
+export default SelfHostedLicensePage;
