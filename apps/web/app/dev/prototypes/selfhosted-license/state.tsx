@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 
 import { useProto } from "../memory/frame";
 import { CLIENTS, HUMANS, INVOICES, PAID, TRIAL_SERVER, clientById, plural } from "./data";
-import type { Client, Human, Invoice, OffWhy } from "./data";
+import type { Client, Human, Invoice, LinkKind, OffWhy } from "./data";
+import { LINK_LEFT } from "./data";
 
 // Состояние P40: где человек сейчас (экран и окно — в адресе: `scr`, `dlg`, `c`, `who`) и что он поменял руками
 // (докупил места, сменил почту, выдал код или пробную лицензию, подтвердил перенос, отметил
@@ -92,6 +93,10 @@ const useP40 = () => {
       setMoved((x) => [...x, c.id]);
       say(`«${c.name}»: перенос подтверждён, прежняя установка перейдёт в «перенесена»`);
     },
+    link: knobs.lk === "down",
+    linkKind: (knobs.lw ?? "net") as LinkKind,
+    linkLeft: (Object.hasOwn(LINK_LEFT, knobs.ld ?? "") ? knobs.ld : "30") as keyof typeof LINK_LEFT,
+    priceNext: knobs.pr === "next",
     off: (knobs.why ?? "unpaid") as OffWhy,
     pl: knobs.pl ?? "free",
     renew: () => {

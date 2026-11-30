@@ -19,8 +19,9 @@ import { NoteBar } from "../_orgs/frame";
 import { useProto } from "../memory/frame";
 import { usePhone } from "../privacy/frame";
 import { Center, Page, ServerWindow } from "./frame";
-import { OFF_REASONS, PAID, ROLE_LABEL, TRIAL_LIMITS, UPDATES_ENDED, UPDATES_OK_UNTIL, DAYS_IN_MONTH, DAYS_LEFT, money, plural } from "./data";
+import { LINK_LAST_OK, OFF_REASONS, PAID, ROLE_LABEL, TRIAL_LIMITS, UPDATES_ENDED, UPDATES_OK_UNTIL, DAYS_IN_MONTH, DAYS_LEFT, money, plural } from "./data";
 import type { Human } from "./data";
+import { LinkBanner } from "./link";
 import { useP40State } from "./state";
 
 // Экраны сервера клиента (D49, ARCHITECTURE §21.8): ввод кода, «Лицензия», выключенный сервер, «Обновления
@@ -52,6 +53,7 @@ export const CodeScreen = () => {
             <p className="text-muted-foreground">Без активации сервер не работает. Код выдаёт поставщик лицензии после оплаты лицензии сервера и первых мест или вместе с пробной лицензией.</p>
           </div>
         </div>
+        <LinkBanner code />
         <div className="flex flex-col gap-2">
           <label className="flex flex-col gap-1.5">
             <span className="text-sm font-medium">Код активации</span>
@@ -351,7 +353,7 @@ export const LicenseScreen = ({ dialogOpen }: { dialogOpen?: boolean }) => {
       <Page>
         <div className="flex flex-col gap-3 @md:flex-row @md:items-start @md:justify-between @md:gap-4">
           <SettingsHeader description="Состояние лицензии сервера, места и связь с Metobe." title="Лицензия" />
-          <Button onClick={() => say("Связь с Metobe: лицензия получена")} variant="outline">
+          <Button onClick={() => say(s.link ? "Связи по-прежнему нет" : "Связь с Metobe: лицензия получена")} variant="outline">
             <RefreshCw />
             Проверить сейчас
           </Button>
@@ -411,7 +413,7 @@ export const LicenseScreen = ({ dialogOpen }: { dialogOpen?: boolean }) => {
               <span className="tabular-nums">{b.updatesUntil}</span>
             </Row>
             <Row hint="Раз в сутки, всегда от сервера к Metobe." label="Последняя связь с Metobe">
-              <span className="tabular-nums">{b.lastContact}</span>
+              <span className="tabular-nums">{s.link ? LINK_LAST_OK : b.lastContact}</span>
             </Row>
             <Row label="Версия сервера">
               <span className="tabular-nums">{b.version}</span>
@@ -465,11 +467,13 @@ const AddSeatsDialog = ({ open }: { open: boolean }) => {
           <Line hint={`${DAYS_LEFT} из ${DAYS_IN_MONTH} дней ${MONTH}`} label="Доплата за остаток месяца" value="В следующем счёте" />
           <Line hint={`С 1 января: ${bought + n} ${plural(bought + n, "место", "места", "мест")}`} label="Дальше" value="Цена — в счёте" />
         </div>
+        {s.link && <p className="text-destructive text-xs">Нет связи с Metobe: места докупить нельзя, цена недоступна.</p>}
         <DialogFooter>
           <Button onClick={close} variant="outline">
             Отмена
           </Button>
           <Button
+            disabled={s.link}
             onClick={() => {
               s.addSeats(n);
               close();

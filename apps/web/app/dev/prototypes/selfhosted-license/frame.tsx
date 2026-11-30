@@ -8,6 +8,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { usePhone } from "../privacy/frame";
+import { LinkBanner, PriceNotice } from "./link";
 import { useP40State } from "./state";
 import type { Scr } from "./state";
 
@@ -101,6 +102,7 @@ export const ServerWindow = ({ title, active, bare, back, children }: { title: s
     n.scr ? (
       <button className={navClass(active === n.scr || (n.scr === "license" && active === "add"))} key={n.label} onClick={() => s.go(n.scr as Scr)} type="button">
         {n.label}
+        {n.scr === "license" && s.link && <span aria-label="Нет связи с Metobe" className="ml-2 inline-block size-1.5 rounded-full bg-amber-500 align-middle" />}
       </button>
     ) : (
       <span className={navClass(false, true)} key={n.label}>
@@ -192,6 +194,8 @@ export const Page = ({ children, wide }: { children: ReactNode; wide?: boolean }
       wide ? "max-w-6xl" : "max-w-4xl"
     )}
   >
+    <LinkBanner />
+    <PriceNotice />
     {children}
   </div>
 );
