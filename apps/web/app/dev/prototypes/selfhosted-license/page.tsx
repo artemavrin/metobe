@@ -10,10 +10,10 @@ import { P40Provider, useP40State } from "./state";
 
 // P40 · лицензия и главный узел (D49, ORGS-PLAN §14, ARCHITECTURE §21), светлая тема, моковые данные. Сервер клиента:
 // ввод кода, «Лицензия», выключенный сервер с причиной, «Обновления закончились», «Добавить места», «Люди» (место
-// заблокировано до даты, смена почты). Раздел суперюзера: клиенты self-hosted и карточка клиента, счета и «Разобрать».
+// смена почты). Раздел суперюзера: клиенты self-hosted и карточка клиента, счета и «Разобрать».
 // Всё в адресе: `scr=code|license|off|updates|add|people|clients|client|bills`, `st=paid|trial` (лицензия),
-// `why=unpaid|moved|revoked` (выключен), `cs=empty|wrong|unpaid|move|wait` (экран кода), `pl=free|locked` (люди),
-// `c=<клиент>` и `dlg=code|trial|unlock|move` (карточка), `tab=bills|review`, `dlg=pay|match&who=<id>` (счета),
+// `why=unpaid|moved|revoked` (выключен), `cs=empty|wrong|unpaid|move|wait` (экран кода), `pl=free|full` (люди),
+// `c=<клиент>` и `dlg=code|trial|move` (карточка), `tab=bills|review`, `dlg=pay|match&who=<id>` (счета),
 // `dlg=email&who=<id>` (люди); телефон — `sz=phone`. Все числа и даты выдуманы; «сегодня» — 2 декабря 2026.
 
 const Screen = () => {
@@ -68,7 +68,7 @@ const ParamRows = () => {
   }
   if (scr === "license" || scr === "add") rows.push(["st", "лицензия", [["paid", "обычная"], ["trial", "пробная"]]]);
   if (scr === "off") rows.push(["why", "причина", [["unpaid", "не оплачено"], ["moved", "перенесён"], ["revoked", "отозван"]]]);
-  if (scr === "people") rows.push(["pl", "места", [["free", "есть свободное"], ["locked", "заблокировано"]]]);
+  if (scr === "people") rows.push(["pl", "места", [["free", "есть свободное"], ["full", "мест нет"]]]);
   if (scr === "client") {
     rows.push([
       "c",

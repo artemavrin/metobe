@@ -8,12 +8,12 @@ import { CLIENTS, HUMANS, INVOICES, PAID, PAYMENTS, TRIAL_SERVER, UPDATES_PRICE,
 import type { Client, Human, Invoice, OffWhy, Payment } from "./data";
 
 // Состояние P40: где человек сейчас (экран и окно — в адресе: `scr`, `dlg`, `c`, `who`) и что он поменял руками
-// (докупил места, сменил почту, выдал код или пробную лицензию, разблокировал место, подтвердил перенос, отметил
+// (докупил места, сменил почту, выдал код или пробную лицензию, подтвердил перенос, отметил
 // оплату, сопоставил платёж). Остальные ручки — состояния экранов: `st` лицензия, `why` причина выключения,
 // `cs` экран кода, `pl` людей, `tab` счета.
 
 export type Scr = "code" | "license" | "off" | "updates" | "add" | "people" | "clients" | "client" | "bills";
-export type Dlg = "" | "email" | "trial" | "code" | "unlock" | "move" | "pay" | "match";
+export type Dlg = "" | "email" | "trial" | "code" | "move" | "pay" | "match";
 
 export const SERVER_SCREENS: Scr[] = ["code", "license", "off", "updates", "add", "people"];
 
@@ -24,7 +24,6 @@ const useP40 = () => {
   const [renewed, setRenewed] = useState(false);
   const [trials, setTrials] = useState<Record<string, Client["trials"][number]>>({});
   const [codes, setCodes] = useState<Record<string, boolean>>({});
-  const [unlocked, setUnlocked] = useState<string[]>([]);
   const [moved, setMoved] = useState<string[]>([]);
   const [paid, setPaid] = useState<string[]>([]);
   const [matched, setMatched] = useState<Record<string, string>>({});
@@ -38,7 +37,7 @@ const useP40 = () => {
   // У пробной лицензии 3 места и свои люди: двое включены.
   const humans: Human[] = (trial ? HUMANS.filter((h) => h.id === "p1" || h.id === "p2") : HUMANS).map((h) => ({ ...h, email: emails[h.id] ?? h.email }));
   const clients: Client[] = CLIENTS.map((c) => {
-    let x: Client = { ...c, locks: c.locks.filter((l) => !unlocked.includes(l.id)) };
+    let x: Client = { ...c };
     const t = trials[c.id];
     if (t) x = { ...x, paidUntil: t.until, seats: t.seats, state: "trial", trials: [t, ...x.trials], updatesUntil: t.until };
     if (moved.includes(c.id)) {
@@ -120,10 +119,6 @@ const useP40 = () => {
     trialGrant: (c: Client, t: Client["trials"][number]) => {
       setTrials((x) => ({ ...x, [c.id]: t }));
       say(`«${c.name}»: выдана пробная лицензия до ${t.until}`);
-    },
-    unlock: (c: Client, lockId: string) => {
-      setUnlocked((x) => [...x, lockId]);
-      say(`«${c.name}»: место разблокировано`);
     },
     who: knobs.who ?? "",
   };

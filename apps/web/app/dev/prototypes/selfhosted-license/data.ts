@@ -41,9 +41,6 @@ export interface Human {
   status: "active" | "invited" | "off";
   /** Когда занял место. */
   since: string;
-  /** Отключён: когда и до какого числа место заблокировано (правило 30 дней). */
-  offAt?: string;
-  lockedUntil?: string;
 }
 
 export const HUMANS: Human[] = [
@@ -55,7 +52,7 @@ export const HUMANS: Human[] = [
   { email: "egor@primer.example", id: "p6", name: "Егор П.", role: "member", since: "3 октября 2026", status: "active" },
   { email: "zhanna@primer.example", id: "i1", name: "—", role: "member", since: "27 ноября 2026", status: "invited" },
   { email: "kirill@primer.example", id: "i2", name: "—", role: "member", since: "1 декабря 2026", status: "invited" },
-  { email: "igor@primer.example", id: "p7", name: "Игорь Т.", offAt: "30 ноября 2026", lockedUntil: "8 декабря 2026", role: "member", since: "8 ноября 2026", status: "off" },
+  { email: "igor@primer.example", id: "p7", name: "Игорь Т.", role: "member", since: "8 ноября 2026", status: "off" },
 ];
 
 export const ROLE_LABEL: Record<Role, string> = { admin: "Админ", member: "Участник", owner: "Владелец" };
@@ -173,7 +170,7 @@ export const UPDATES_ENDED = {
 
 export type InstStatus = "active" | "moved" | "revoked";
 export type ClientState = "active" | "trial" | "off-unpaid" | "revoked" | "not-activated" | "move-wait";
-export type FlagKind = "silent" | "skew" | "copy" | "emails";
+export type FlagKind = "silent" | "skew" | "copy" | "owners";
 
 export interface Installation {
   id: string;
@@ -188,14 +185,6 @@ export interface Installation {
   waiting?: boolean;
 }
 
-export interface SeatLock {
-  id: string;
-  /** Хеш почты, первые знаки: имени узел не знает. */
-  hash: string;
-  freedAt: string;
-  until: string;
-}
-
 export interface Client {
   id: string;
   name: string;
@@ -206,11 +195,10 @@ export interface Client {
   paidUntil: string | null;
   updatesUntil: string | null;
   installs: Installation[];
-  locks: SeatLock[];
   /** Выданные вручную пробные лицензии. */
   trials: { grantedAt: string; until: string; seats: number; limits: string }[];
-  /** Пояснение к отметке «смены почты». */
-  emailChanges?: string;
+  /** Пояснение к отметке «частые смены людей на местах». */
+  ownerChanges?: string;
   lastCodeAt?: string;
 }
 
@@ -220,7 +208,6 @@ export const CLIENTS: Client[] = [
     id: "primer",
     installs: [{ activatedAt: "2 июля 2026", flags: [], id: "inst-7f3a21", lastSeen: `сегодня, ${NOW_TIME}`, silentDays: 0, status: "active", version: "0.11.5" }],
     lastCodeAt: "1 июля 2026",
-    locks: [{ freedAt: "30 ноября 2026", hash: "a91f3c", id: "l1", until: "8 декабря 2026" }],
     name: "ООО Пример",
     paidUntil: "31 декабря 2026",
     seats: 10,
@@ -233,7 +220,6 @@ export const CLIENTS: Client[] = [
     billingEmail: "buh@obrazets.example",
     id: "obrazets",
     installs: [{ activatedAt: "9 сентября 2026", flags: ["silent"], id: "inst-2b9c10", lastSeen: "25 ноября, 03:48", silentDays: 7, status: "active", version: "0.11.4" }],
-    locks: [],
     name: "ООО Образец",
     paidUntil: "31 декабря 2026",
     seats: 25,
@@ -249,7 +235,6 @@ export const CLIENTS: Client[] = [
       { activatedAt: "15 июня 2026", flags: ["copy", "skew"], id: "inst-c41e08", lastSeen: "вчера, 22:31", silentDays: 1, status: "active", version: "0.11.5" },
       { activatedAt: "3 июня 2026", flags: [], id: "inst-91d0aa", lastSeen: "14 июня, 10:05", silentDays: 171, status: "moved", version: "0.10.9" },
     ],
-    locks: [],
     name: "АО Эталон",
     paidUntil: "31 декабря 2026",
     seats: 40,
@@ -262,7 +247,6 @@ export const CLIENTS: Client[] = [
     billingEmail: "info@testov.example",
     id: "testov",
     installs: [{ activatedAt: "29 ноября 2026", flags: [], id: "inst-5e77b3", lastSeen: "сегодня, 03:20", silentDays: 0, status: "active", version: "0.11.5" }],
-    locks: [],
     name: "ИП Тестов",
     paidUntil: "6 декабря 2026",
     seats: 3,
@@ -273,13 +257,12 @@ export const CLIENTS: Client[] = [
   },
   {
     billingEmail: "buh@maket.example",
-    emailChanges: "Место 7c20de: 3 смены почты за ноябрь. Смена почты место не блокирует, отметка только для сведения.",
+    ownerChanges: "Частые смены владельца: 5 смен на месте 7c20de за ноябрь.",
     id: "maket",
     installs: [
-      { activatedAt: "20 ноября 2026", flags: ["emails"], id: "inst-aa03f9", lastSeen: "сегодня, 02:55", silentDays: 0, status: "active", version: "0.11.5" },
+      { activatedAt: "20 ноября 2026", flags: ["owners"], id: "inst-aa03f9", lastSeen: "сегодня, 02:55", silentDays: 0, status: "active", version: "0.11.5" },
       { activatedAt: "2 декабря 2026", flags: [], id: "inst-0d18c6", lastSeen: "сегодня, 03:02", silentDays: 0, status: "active", version: "0.11.5", waiting: true },
     ],
-    locks: [{ freedAt: "28 ноября 2026", hash: "3e7d1b", id: "l2", until: "18 декабря 2026" }],
     name: "ООО Макет",
     paidUntil: "31 декабря 2026",
     seats: 12,
@@ -293,7 +276,6 @@ export const CLIENTS: Client[] = [
     id: "shablon",
     installs: [{ activatedAt: "5 мая 2026", flags: [], id: "inst-37c5e2", lastSeen: "1 декабря, 04:10", silentDays: 1, status: "revoked", version: "0.11.3" }],
     lastCodeAt: "30 ноября 2026",
-    locks: [],
     name: "ООО Шаблон",
     paidUntil: "31 декабря 2026",
     seats: 6,
@@ -306,7 +288,6 @@ export const CLIENTS: Client[] = [
     billingEmail: "buh@osnova.example",
     id: "osnova",
     installs: [{ activatedAt: "8 апреля 2026", flags: [], id: "inst-64a2d7", lastSeen: "сегодня, 04:00", silentDays: 0, status: "active", version: "0.11.5" }],
-    locks: [],
     name: "ООО Основа",
     paidUntil: "30 ноября 2026",
     seats: 8,
@@ -319,7 +300,6 @@ export const CLIENTS: Client[] = [
     billingEmail: "buh@zagotovka.example",
     id: "zagotovka",
     installs: [],
-    locks: [],
     name: "ООО Заготовка",
     paidUntil: null,
     seats: 5,
@@ -351,21 +331,21 @@ export const STATE_SHORT: Record<ClientState, string> = {
 
 export const FLAG_LABEL: Record<FlagKind, string> = {
   copy: "Копия",
-  emails: "Смены почты",
+  owners: "Частые смены",
   silent: "Молчит",
   skew: "Часы",
 };
 
 export const FLAG_TITLE: Record<FlagKind, string> = {
   copy: "Похоже на копию",
-  emails: "Частая смена почты",
+  owners: "Частые смены людей на местах",
   silent: "Установка молчит",
   skew: "Расхождение часов",
 };
 
 export const FLAG_TEXT = (c: Client, i: Installation): Record<FlagKind, string> => ({
   copy: "Похоже на копию: два сервера с одним id. Блокировки нет, решает суперюзер: выдать новый код (прежний перестанет действовать) или оставить как есть.",
-  emails: c.emailChanges ?? "Больше двух смен почты на одно место за месяц.",
+  owners: `${c.ownerChanges ?? "Частые смены владельца."} Порог — больше 3 смен на место за месяц.`,
   silent: `Установка молчит с ${i.lastSeen.split(",")[0]}: ${i.silentDays} ${plural(i.silentDays, "день", "дня", "дней")} без связи.`,
   skew: "Расхождение часов: часы сервера отстают от времени провайдеров моделей больше чем на сутки.",
 });

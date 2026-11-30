@@ -285,11 +285,9 @@ export const LicenseScreen = ({ dialogOpen }: { dialogOpen?: boolean }) => {
   const humans = s.humans;
   const people = humans.filter((h) => h.status === "active").length;
   const invited = humans.filter((h) => h.status === "invited").length;
-  const locked = humans.filter((h) => h.status === "off" && h.lockedUntil);
   const bought = s.seatsBought;
   const used = people + invited;
-  const lockedCount = s.trial ? 0 : locked.length;
-  const free = Math.max(0, bought - used - lockedCount);
+  const free = Math.max(0, bought - used);
   const { say } = useProto();
   const b = s.base;
   return (
@@ -313,7 +311,7 @@ export const LicenseScreen = ({ dialogOpen }: { dialogOpen?: boolean }) => {
         )}
         <div className="grid grid-cols-1 gap-3 @md:grid-cols-2 @2xl:grid-cols-4">
           <Tile hint={b.trial ? "пробная лицензия" : "сервер бессрочно"} label="Состояние" value={b.trial ? "Пробная" : "Работает"} />
-          <Tile hint={lockedCount ? `${lockedCount} заблокировано` : undefined} label="Места" value={`${used} из ${bought}`} />
+          <Tile label="Места" value={`${used} из ${bought}`} />
           <Tile label="Оплачено до" value={b.paidUntil} />
           <Tile label="Обновления до" value={b.updatesUntil} />
         </div>
@@ -335,12 +333,6 @@ export const LicenseScreen = ({ dialogOpen }: { dialogOpen?: boolean }) => {
             <Row hint={`${people} ${plural(people, "человек", "человека", "человек")}, ${invited} ${plural(invited, "приглашение", "приглашения", "приглашений")} без ответа`} label="Занято">
               <span className="tabular-nums">{used}</span>
             </Row>
-            {lockedCount > 0 &&
-              locked.map((h) => (
-                <Row hint="Место освободили меньше чем через 30 дней после того, как его заняли." key={h.id} label="Заблокировано">
-                  <span className="tabular-nums">до {h.lockedUntil}</span>
-                </Row>
-              ))}
             <Row label="Свободно">
               <span className="tabular-nums">{free}</span>
             </Row>
@@ -449,7 +441,7 @@ const StatusCell = ({ h, pending }: { h: Human; pending: boolean }) => {
         <Badge className="w-fit" variant="warning-light">
           Отключён
         </Badge>
-        <span className="text-muted-foreground text-xs">Место заблокировано до {h.lockedUntil}</span>
+        <span className="text-muted-foreground text-xs">Место свободно, его можно отдать другому</span>
       </span>
     );
   if (pending) return <Badge variant="info-light">Почта меняется</Badge>;
@@ -463,14 +455,10 @@ export const PeopleScreen = () => {
   const humans = s.humans;
   const people = humans.filter((h) => h.status === "active").length;
   const invited = humans.filter((h) => h.status === "invited").length;
-  const lockedRows = humans.filter((h) => h.status === "off" && h.lockedUntil);
   const used = people + invited;
   const bought = s.seatsBought;
-  const freeOnly = s.pl === "free";
-  const lockedN = lockedRows.length;
-  // В состоянии «locked» все места, кроме заблокированного, заняты: единственное свободное место заблокировано.
-  const effectiveBought = freeOnly ? bought : used + lockedN;
-  const free = effectiveBought - used - lockedN;
+  const effectiveBought = s.pl === "full" ? used : bought;
+  const free = effectiveBought - used;
   const who = humans.find((h) => h.id === s.who);
   return (
     <ServerWindow active="people" title="Люди">
@@ -482,17 +470,16 @@ export const PeopleScreen = () => {
             {!phone && "Пригласить"}
           </Button>
         </div>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <Tile label="Занято" value={`${used} из ${effectiveBought}`} />
           <Tile label="Свободно" value={free} />
-          <Tile label="Заблокировано" tone={lockedN > 0 && free <= 0 ? "warn" : undefined} value={lockedN} />
         </div>
-        {free <= 0 && lockedN > 0 && (
+        {free <= 0 && (
           <Alert variant="warning">
             <TriangleAlert />
             <AlertTitle>Свободных мест нет</AlertTitle>
             <AlertDescription>
-              Единственное свободное место заблокировано до {lockedRows[0]?.lockedUntil}: человек занимал его меньше 30 дней. Подождите или добавьте места.
+              Все места заняты. Отключите человека, чтобы освободить место, или добавьте места.
               <span className="mt-2 flex gap-2">
                 <Button onClick={() => s.go("add")} size="sm" variant="outline">
                   Добавить места
@@ -534,7 +521,7 @@ export const PeopleScreen = () => {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onClick={() => s.setDlg("email", h.id)}>Сменить почту</DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => say(h.status === "invited" ? "Приглашение отозвано, место освободится при связи" : "Человек отключён, место заблокировано на 30 дней, если оно занято меньше")}>
+                          <DropdownMenuItem onClick={() => say(h.status === "invited" ? "Приглашение отозвано, место освободится при связи" : "Человек отключён, место освободится при связи с узлом")}>
                             {h.status === "invited" ? "Отозвать приглашение" : "Отключить"}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -583,9 +570,8 @@ const EmailDialog = ({ who }: { who?: Human }) => {
           {bad && <span className="text-destructive text-xs">Проверьте адрес.</span>}
         </label>
         <ul className="text-muted-foreground flex list-disc flex-col gap-1 pl-4 text-xs">
-          <li>Место остаётся за этим человеком. Ограничение в 30 дней не действует.</li>
+          <li>Место остаётся за этим человеком.</li>
           <li>Новая почта начнёт действовать после новой лицензии от узла. Без связи с узлом почту сменить нельзя.</li>
-          <li>Не удаляйте человека, чтобы сменить почту: освобождённое место блокируется на 30 дней.</li>
         </ul>
         <DialogFooter>
           <Button onClick={close} variant="outline">

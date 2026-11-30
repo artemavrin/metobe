@@ -9,7 +9,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@metobe/ui/compone
 import { Tabs, TabsList, TabsTrigger } from "@metobe/ui/components/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@metobe/ui/components/toggle-group";
 import { cn } from "@metobe/ui/lib/utils";
-import { Check, ChevronRight, Copy, Gift, KeyRound, Search, TriangleAlert, Unlock } from "lucide-react";
+import { Check, ChevronRight, Copy, Gift, KeyRound, Search, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -205,7 +205,7 @@ export const ClientScreen = () => {
           </div>
         </div>
         <div className="grid grid-cols-1 gap-3 @md:grid-cols-2 @2xl:grid-cols-4">
-          <Tile hint={c.locks.length ? `${c.locks.length} заблокировано` : undefined} label="Места" value={`${c.used} из ${c.seats}`} />
+          <Tile label="Места" value={`${c.used} из ${c.seats}`} />
           <Tile label="Оплачено до" value={c.paidUntil ?? "—"} />
           <Tile label="Обновления до" value={c.updatesUntil ?? "—"} />
           <Tile hint={lastTrial && c.state === "trial" ? `до ${lastTrial.until}` : undefined} label="Лицензия" value={license} />
@@ -290,30 +290,6 @@ export const ClientScreen = () => {
               </table>
             </div>
             )
-          )}
-        </Section>
-        <Section meta="Узел знает только хеш почты, имени человека не знает" title="Заблокированные места">
-          {c.locks.length === 0 ? (
-            <p className="text-muted-foreground">Заблокированных мест нет.</p>
-          ) : (
-            <div className="divide-y rounded-lg border">
-              {c.locks.map((l) => (
-                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3" key={l.id}>
-                  <span className="flex min-w-0 flex-col">
-                    <span className="font-medium">
-                      Место <span className="font-mono text-xs">{l.hash}…</span>
-                    </span>
-                    <span className="text-muted-foreground text-xs">
-                      Освобождено {l.freedAt}, заблокировано до {l.until}
-                    </span>
-                  </span>
-                  <Button onClick={() => s.setDlg("unlock", l.id)} size="sm" variant="outline">
-                    <Unlock />
-                    Разблокировать
-                  </Button>
-                </div>
-              ))}
-            </div>
           )}
         </Section>
         {c.trials.length > 0 && (
@@ -499,20 +475,11 @@ const TrialDialog = ({ c, open }: { c: Client; open: boolean }) => {
 
 const ClientDialogs = ({ c }: { c: Client }) => {
   const s = useP40State();
-  const lock = c.locks.find((l) => l.id === s.who);
   const waiting = c.installs.find((i) => i.waiting);
   return (
     <>
       <CodeDialog c={c} key={`code-${s.dlg === "code"}`} open={s.dlg === "code"} />
       <TrialDialog c={c} key={`trial-${s.dlg === "trial"}`} open={s.dlg === "trial"} />
-      <Confirm
-        action="Разблокировать"
-        onClose={() => s.setDlg("")}
-        onConfirm={() => lock && s.unlock(c, lock.id)}
-        open={s.dlg === "unlock" && !!lock}
-        text={`Место ${lock?.hash}… освободили ${lock?.freedAt}, оно заблокировано до ${lock?.until}. После разблокировки его можно отдать другому человеку сразу.`}
-        title="Разблокировать место"
-      />
       <Confirm
         action="Подтвердить перенос"
         onClose={() => s.setDlg("")}
