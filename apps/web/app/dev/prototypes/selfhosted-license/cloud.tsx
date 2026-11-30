@@ -533,7 +533,6 @@ export const BillsScreen = () => {
                     {v.no} · {KIND_LABEL[v.kind]} · срок {v.due}
                   </span>
                   <span className="flex items-center justify-between gap-2">
-                    <span className="font-medium tabular-nums">{money(v.amount)}</span>
                     {v.status !== "paid" && (
                       <Button onClick={() => s.setDlg("pay", v.id)} size="sm" variant="outline">
                         Оплачен
@@ -551,7 +550,6 @@ export const BillsScreen = () => {
                   <th>Счёт</th>
                   <th>Клиент</th>
                   {!phone && <th>За что</th>}
-                  <th className="text-right">Сумма</th>
                   {!phone && <th>Срок</th>}
                   <th>Статус</th>
                   <th className="w-24" />
@@ -563,7 +561,6 @@ export const BillsScreen = () => {
                     <td className="font-mono text-xs">{v.no}</td>
                     <td className="font-medium">{clientById(v.clientId).name}</td>
                     {!phone && <td className="text-muted-foreground">{KIND_LABEL[v.kind]}</td>}
-                    <td className="text-right tabular-nums">{money(v.amount)}</td>
                     {!phone && <td className="text-muted-foreground tabular-nums">{v.due}</td>}
                     <td>{invoiceBadge(v)}</td>
                     <td className="text-right">
@@ -589,7 +586,7 @@ export const BillsScreen = () => {
         text={
           payInvoice && (
             <>
-              Счёт {payInvoice.no}, {clientById(payInvoice.clientId).name}, {money(payInvoice.amount)}. {payInvoice.effect}
+              Счёт {payInvoice.no}, {clientById(payInvoice.clientId).name}. {payInvoice.effect}
             </>
           )
         }

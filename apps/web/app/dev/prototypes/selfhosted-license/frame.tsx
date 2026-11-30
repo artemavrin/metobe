@@ -28,6 +28,7 @@ const SERVER_NAV: NavItem[] = [
   { label: "Модели" },
   { label: "Источники" },
   { label: "Лицензия", scr: "license" },
+  { label: "Обновления", scr: "updates-settings" },
   { label: "О системе" },
 ];
 

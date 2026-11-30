@@ -1,24 +1,19 @@
-// Моки P40 «Лицензия и главный узел» (D49, ORGS-PLAN §14, ARCHITECTURE §21). Все цены, лимиты, суммы, версии и даты
-// ВЫДУМАНЫ для прототипа: настоящие значения задаёт суперюзер в настройках платформы. Клиенты, люди и адреса —
-// вымышленные. «Сегодня» в прототипе — 2 декабря 2026: декабрьские счета выставлены 25 ноября, срок был 1 декабря.
+// Моки P40 «Лицензия и главный узел» (D49, ORGS-PLAN §14, ARCHITECTURE §21). Версии и даты ВЫДУМАНЫ для прототипа.
+// Цен Metobe здесь нет (репозиторий публичный): везде «Цена — в счёте». Единственные суммы — лимиты пробной лицензии
+// в рублях: их задаёт суперюзер при выдаче, админ клиента может только ужесточить; это не цена. Клиенты, люди и
+// адреса — вымышленные. «Сегодня» в прототипе — 2 декабря 2026: декабрьские счета выставлены 25 ноября, срок был 1 декабря.
 
 import { money } from "../_orgs/data";
 
+// `money` нужен только для лимитов пробной лицензии.
 export { money };
 
 export const TODAY = "2 декабря 2026";
 export const NOW_TIME = "09:12";
 
-/** Цена места в месяц — одна на всех, без тарифов (D49). */
-export const SEAT_PRICE = 1200;
 /** Дней в декабре и сколько осталось с сегодняшнего (включая его): доплата считается по дням. */
 export const DAYS_IN_MONTH = 31;
 export const DAYS_LEFT = 30;
-export const LICENSE_PRICE = 30000;
-export const UPDATES_PRICE = 12000;
-
-/** Доплата за остаток месяца за `n` новых мест. */
-export const topUp = (n: number) => Math.round((n * SEAT_PRICE * DAYS_LEFT) / DAYS_IN_MONTH);
 
 export const plural = (n: number, one: string, few: string, many: string) => {
   const m10 = n % 10;
@@ -113,6 +108,9 @@ export const OFF_REASONS = {
 export type OffWhy = keyof typeof OFF_REASONS;
 
 /** Последний релиз до конца обновлений и вышедший позже. */
+/** Обновления продлены: до этой даты идут релизы (экран «Настройки → Обновления», `upd=ok`). */
+export const UPDATES_OK_UNTIL = "2 декабря 2027";
+
 export const UPDATES_ENDED = {
   allowed: "0.11.5",
   allowedReleased: "28 октября 2026",
@@ -320,7 +318,6 @@ export interface Invoice {
   no: string;
   clientId: string;
   kind: InvoiceKind;
-  amount: number;
   issued: string;
   due: string;
   status: "issued" | "paid" | "late";
@@ -336,12 +333,12 @@ export const KIND_LABEL: Record<InvoiceKind, string> = {
 };
 
 export const INVOICES: Invoice[] = [
-  { amount: 8 * SEAT_PRICE, clientId: "osnova", due: "1 декабря 2026", effect: "«Оплачено до» — 31 декабря 2026. Сервер включится при ближайшей связи, в течение часа.", id: "v1", issued: "25 ноября 2026", kind: "seats", no: "2026-0432", status: "late" },
-  { amount: LICENSE_PRICE + 5 * SEAT_PRICE, clientId: "zagotovka", due: "4 декабря 2026", effect: "Код сработает при активации. «Оплачено до» — конец декабря, «обновления до» — год от даты оплаты.", id: "v2", issued: "20 ноября 2026", kind: "license", no: "2026-0415", status: "issued" },
-  { amount: UPDATES_PRICE, clientId: "primer", due: "12 декабря 2026", effect: "«Обновления до» сдвинутся на год: с 28 ноября 2027 на 28 ноября 2028.", id: "v3", issued: "28 ноября 2026", kind: "updates", no: "2026-0436", status: "issued" },
-  { amount: LICENSE_PRICE + 3 * SEAT_PRICE, clientId: "testov", due: "15 декабря 2026", effect: "Та же установка получит обычную лицензию при ближайшей связи, без переустановки. «Оплачено до» — 31 декабря 2026.", id: "v4", issued: "1 декабря 2026", kind: "license", no: "2026-0440", status: "issued" },
-  { amount: 4 * Math.round((SEAT_PRICE * 12) / 31), clientId: "etalon", due: "25 декабря 2026", effect: "Доплата за 4 места на 12 дней уже в лицензии; счёт закрывает её.", id: "v5", issued: "25 ноября 2026", kind: "topup", no: "2026-0434", status: "issued" },
-  { amount: 10 * SEAT_PRICE, clientId: "primer", due: "1 декабря 2026", effect: "", id: "v6", issued: "25 ноября 2026", kind: "seats", no: "2026-0430", status: "paid" },
+  { clientId: "osnova", due: "1 декабря 2026", effect: "«Оплачено до» — 31 декабря 2026. Сервер включится при ближайшей связи, в течение часа.", id: "v1", issued: "25 ноября 2026", kind: "seats", no: "2026-0432", status: "late" },
+  { clientId: "zagotovka", due: "4 декабря 2026", effect: "Код сработает при активации. «Оплачено до» — конец декабря, «обновления до» — год от даты оплаты.", id: "v2", issued: "20 ноября 2026", kind: "license", no: "2026-0415", status: "issued" },
+  { clientId: "primer", due: "12 декабря 2026", effect: "«Обновления до» сдвинутся на год: с 28 ноября 2027 на 28 ноября 2028.", id: "v3", issued: "28 ноября 2026", kind: "updates", no: "2026-0436", status: "issued" },
+  { clientId: "testov", due: "15 декабря 2026", effect: "Та же установка получит обычную лицензию при ближайшей связи, без переустановки. «Оплачено до» — 31 декабря 2026.", id: "v4", issued: "1 декабря 2026", kind: "license", no: "2026-0440", status: "issued" },
+  { clientId: "etalon", due: "25 декабря 2026", effect: "Доплата за 4 места на 12 дней уже в лицензии; счёт закрывает её.", id: "v5", issued: "25 ноября 2026", kind: "topup", no: "2026-0434", status: "issued" },
+  { clientId: "primer", due: "1 декабря 2026", effect: "", id: "v6", issued: "25 ноября 2026", kind: "seats", no: "2026-0430", status: "paid" },
 ];
 
 export const clientById = (id: string) => CLIENTS.find((c) => c.id === id) ?? CLIENTS[0]!;

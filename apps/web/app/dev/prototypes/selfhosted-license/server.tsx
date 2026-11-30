@@ -19,7 +19,7 @@ import { NoteBar } from "../_orgs/frame";
 import { useProto } from "../memory/frame";
 import { usePhone } from "../privacy/frame";
 import { Center, Page, ServerWindow } from "./frame";
-import { OFF_REASONS, PAID, ROLE_LABEL, SEAT_PRICE, TRIAL_LIMITS, UPDATES_ENDED, UPDATES_PRICE, DAYS_IN_MONTH, DAYS_LEFT, money, plural, topUp } from "./data";
+import { OFF_REASONS, PAID, ROLE_LABEL, TRIAL_LIMITS, UPDATES_ENDED, UPDATES_OK_UNTIL, DAYS_IN_MONTH, DAYS_LEFT, money, plural } from "./data";
 import type { Human } from "./data";
 import { useP40State } from "./state";
 
@@ -254,10 +254,8 @@ export const UpdatesScreen = () => {
             <PackageOpen />
           </IconTile>
           <div className="flex flex-col gap-1">
-            <h1 className="text-xl font-semibold tracking-tight">Обновления по лицензии закончились {u.endedAt}</h1>
-            <p className="text-muted-foreground">
-              Версия {u.current} вышла {u.currentReleased}, после конца обновлений. Вернитесь на версию {u.allowed} или продлите обновления.
-            </p>
+            <h1 className="text-xl font-semibold tracking-tight">Образ {u.current} установлен в обход обновлений</h1>
+            <p className="text-muted-foreground">Обновления по лицензии закончились {u.endedAt}</p>
           </div>
         </div>
         <div className="grid gap-3 md:grid-cols-2">
@@ -277,7 +275,7 @@ export const UpdatesScreen = () => {
             <div className="flex flex-col gap-1">
               <h2 className="font-medium">Продлить обновления</h2>
               <p className="text-muted-foreground text-xs">
-                Ещё год с даты оплаты, до {u.renewTo}. {money(UPDATES_PRICE)} за год.
+                Ещё год с даты оплаты, до {u.renewTo}. Цена — в счёте.
               </p>
             </div>
             {s.renewed ? (
@@ -292,6 +290,45 @@ export const UpdatesScreen = () => {
           </div>
         </div>
       </Center>
+      <NoteBar />
+    </ServerWindow>
+  );
+};
+
+// ── Настройки → Обновления ──────────────────────────────────────────────────────────────────────────────────────────
+
+export const UpdatesSettingsScreen = () => {
+  const s = useP40State();
+  const { say } = useProto();
+  const u = UPDATES_ENDED;
+  const ok = s.upd === "ok";
+  return (
+    <ServerWindow active="updates-settings" title="Обновления">
+      <Page>
+        <SettingsHeader description="Версия сервера и доступные обновления." title="Обновления" />
+        <Rows>
+          <Row label="Текущая версия">
+            <span className="tabular-nums">{PAID.version}</span>
+          </Row>
+          <Row
+            hint={ok ? `Обновления по лицензии до ${UPDATES_OK_UNTIL}` : `Версия ${u.current} вышла после конца обновлений по лицензии (${u.endedAt})`}
+            label={`Доступна версия ${u.current}`}
+          >
+            {ok ? (
+              <Button onClick={() => say(`Обновление до ${u.current}: сервер скачает образ и перезапустится`)}>Обновить</Button>
+            ) : s.renewed ? (
+              <Badge variant="success-light">Счёт отправлен</Badge>
+            ) : (
+              <Button onClick={s.renew}>Продлить обновления</Button>
+            )}
+          </Row>
+        </Rows>
+        {!ok && s.renewed && (
+          <Alert variant="success">
+            <AlertDescription>Счёт на продление отправлен на почту для счетов. После оплаты сервер получит лицензию при ближайшей связи, и кнопка «Обновить» станет доступна.</AlertDescription>
+          </Alert>
+        )}
+      </Page>
       <NoteBar />
     </ServerWindow>
   );
@@ -397,14 +434,13 @@ const AddSeatsDialog = ({ open }: { open: boolean }) => {
   const s = useP40State();
   const [n, setN] = useState(3);
   const bought = s.seatsBought;
-  const extra = topUp(n);
   const close = () => s.go("license");
   return (
     <Dialog onOpenChange={(o) => !o && close()} open={open}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Добавить места</DialogTitle>
-          <DialogDescription>Одна цена за место, без тарифов. Новый человек входит сразу.</DialogDescription>
+          <DialogDescription>Одна цена за место, без тарифов. Цена — в счёте. Новый человек входит сразу.</DialogDescription>
         </DialogHeader>
         <div className="flex items-center justify-between gap-4">
           <span className="text-sm font-medium">Сколько мест добавить</span>
@@ -426,9 +462,8 @@ const AddSeatsDialog = ({ open }: { open: boolean }) => {
         </div>
         <div className="divide-y rounded-lg border text-sm">
           <Line label="Мест сейчас → станет" value={`${bought} → ${bought + n}`} />
-          <Line label="Цена места" value={`${money(SEAT_PRICE)} в месяц`} />
-          <Line hint={`${DAYS_LEFT} из ${DAYS_IN_MONTH} дней ${MONTH}. Уйдёт в следующий счёт`} label="Доплата за остаток месяца" value={money(extra)} />
-          <Line hint={`С 1 января: ${bought + n} × ${money(SEAT_PRICE)}`} label="В месяц после этого" value={money((bought + n) * SEAT_PRICE)} />
+          <Line hint={`${DAYS_LEFT} из ${DAYS_IN_MONTH} дней ${MONTH}`} label="Доплата за остаток месяца" value="В следующем счёте" />
+          <Line hint={`С 1 января: ${bought + n} ${plural(bought + n, "место", "места", "мест")}`} label="Дальше" value="Цена — в счёте" />
         </div>
         <DialogFooter>
           <Button onClick={close} variant="outline">
@@ -436,7 +471,7 @@ const AddSeatsDialog = ({ open }: { open: boolean }) => {
           </Button>
           <Button
             onClick={() => {
-              s.addSeats(n, extra);
+              s.addSeats(n);
               close();
             }}
           >

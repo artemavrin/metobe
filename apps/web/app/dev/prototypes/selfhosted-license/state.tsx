@@ -4,7 +4,7 @@ import { createContext, use, useState } from "react";
 import type { ReactNode } from "react";
 
 import { useProto } from "../memory/frame";
-import { CLIENTS, HUMANS, INVOICES, PAID, TRIAL_SERVER, UPDATES_PRICE, clientById, plural } from "./data";
+import { CLIENTS, HUMANS, INVOICES, PAID, TRIAL_SERVER, clientById, plural } from "./data";
 import type { Client, Human, Invoice, OffWhy } from "./data";
 
 // Состояние P40: где человек сейчас (экран и окно — в адресе: `scr`, `dlg`, `c`, `who`) и что он поменял руками
@@ -12,10 +12,10 @@ import type { Client, Human, Invoice, OffWhy } from "./data";
 // оплату, ). Остальные ручки — состояния экранов: `st` лицензия, `why` причина выключения,
 // `cs` экран кода, `pl` людей.
 
-export type Scr = "code" | "license" | "off" | "updates" | "add" | "people" | "clients" | "client" | "bills";
+export type Scr = "code" | "license" | "off" | "updates" | "updates-settings" | "add" | "people" | "clients" | "client" | "bills";
 export type Dlg = "" | "email" | "trial" | "code" | "move" | "pay";
 
-export const SERVER_SCREENS: Scr[] = ["code", "license", "off", "updates", "add", "people"];
+export const SERVER_SCREENS: Scr[] = ["code", "license", "off", "updates", "updates-settings", "add", "people"];
 
 const useP40 = () => {
   const { knobs, setKnob, say } = useProto();
@@ -59,9 +59,9 @@ const useP40 = () => {
   };
 
   return {
-    addSeats: (n: number, topUp: number) => {
+    addSeats: (n: number) => {
       setExtraSeats((x) => x + n);
-      say(`Добавлено ${n} ${plural(n, "место", "места", "мест")}. Доплата ${new Intl.NumberFormat("ru-RU").format(topUp)} ₽ уйдёт в следующий счёт`);
+      say(`Добавлено ${n} ${plural(n, "место", "места", "мест")}. Доплата за остаток месяца уйдёт в следующий счёт`);
     },
     base,
     changeEmail: (h: Human, email: string) => {
@@ -96,7 +96,7 @@ const useP40 = () => {
     pl: knobs.pl ?? "free",
     renew: () => {
       setRenewed(true);
-      say(`Счёт на продление ${new Intl.NumberFormat("ru-RU").format(UPDATES_PRICE)} ₽ отправлен на почту для счетов`);
+      say("Счёт на продление отправлен на почту для счетов");
     },
     renewed,
     scr,
@@ -106,6 +106,7 @@ const useP40 = () => {
       setKnob("dlg", d);
     },
     trial,
+    upd: (knobs.upd ?? "ended") as "ended" | "ok",
     act,
     setAct: (v: string) => setKnob("act", v),
     trialGrant: (c: Client, t: Client["trials"][number]) => {
