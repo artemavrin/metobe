@@ -44,7 +44,7 @@ export interface World {
   t: { now: number };
   /** Server clocks: by default follow the true time. */
   wall: { offset: number; frozenAt: number | null };
-  mono: { frozen: boolean; value: number; last: number };
+  mono: { frozen: boolean; value: number };
   policy: TimePolicy;
   nodeDispatcher: Agent;
   installation: (row?: InstallationRow, flags?: Partial<BuildFlags>) => Installation;
@@ -62,7 +62,7 @@ export const makeWorld = async (): Promise<World> => {
   const provider = providerMock({ cert: pki.cert, key: pki.key }, () => t.now);
   const providerPort = await listen(provider);
   const wall = { frozenAt: null as number | null, offset: 0 };
-  const mono = { frozen: false, last: T0, value: 0 };
+  const mono = { frozen: false, value: 0 };
   const policy: TimePolicy = { ca: [pki.ca], hosts: new Set([PROVIDER]), lookup: testLookup };
   const nodeDispatcher = new Agent({
     connect: buildConnector({ ca: [pki.ca], lookup: testLookup, rejectUnauthorized: true }),
