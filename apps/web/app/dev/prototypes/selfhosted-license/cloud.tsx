@@ -6,9 +6,7 @@ import { Button } from "@metobe/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@metobe/ui/components/dialog";
 import { Input } from "@metobe/ui/components/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@metobe/ui/components/input-group";
-import { Tabs, TabsList, TabsTrigger } from "@metobe/ui/components/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@metobe/ui/components/toggle-group";
-import { cn } from "@metobe/ui/lib/utils";
 import { Check, ChevronRight, Copy, Gift, KeyRound, Search, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -19,8 +17,8 @@ import { SettingsHeader } from "@/components/settings/settings-shell";
 import { NoteBar, Tile } from "../_orgs/frame";
 import { usePhone } from "../privacy/frame";
 import { CloudWindow, Page } from "./frame";
-import { FLAG_LABEL, FLAG_TEXT, FLAG_TITLE, KIND_LABEL, NEW_CODE, STATE_LABEL, STATE_SHORT, TODAY, TRIAL_LIMITS, candidates, clientById, hasFlags, money, plural } from "./data";
-import type { Client, ClientState, FlagKind, InstStatus, Installation, Invoice, Payment } from "./data";
+import { FLAG_LABEL, reportFor, FLAG_TEXT, FLAG_TITLE, KIND_LABEL, NEW_CODE, STATE_LABEL, STATE_SHORT, TODAY, TRIAL_LIMITS, clientById, hasFlags, money, plural } from "./data";
+import type { Client, ClientState, FlagKind, InstStatus, Installation, Invoice } from "./data";
 import { useP40State } from "./state";
 
 // Раздел суперюзера «Self-hosted» (D49, ARCHITECTURE §21): клиенты и карточка клиента, счета и очередь «Разобрать».
@@ -174,6 +172,7 @@ export const ClientScreen = () => {
   const waiting = c.installs.find((i) => i.waiting);
   const marks = c.installs.flatMap((i) => i.flags.map((k) => ({ i, k })));
   const lastTrial = c.trials[0];
+  const report = reportFor(c);
   const license = c.state === "trial" ? "Пробная" : c.state === "not-activated" ? "Не активирована" : "Обычная";
   return (
     <CloudWindow active="clients" back={() => s.go("clients")} title={c.name}>
@@ -292,6 +291,15 @@ export const ClientScreen = () => {
             )
           )}
         </Section>
+        {report && (
+          <details className="group rounded-lg border">
+            <summary className="hover:bg-muted/40 flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-3 transition-colors duration-150 [&::-webkit-details-marker]:hidden">
+              <span className="font-medium">Последний отчёт: {report.at}</span>
+              <ChevronRight className="text-muted-foreground size-4 transition-transform duration-150 group-open:rotate-90" />
+            </summary>
+            <pre className="bg-muted/40 max-h-96 overflow-auto rounded-b-lg border-t p-3 font-mono text-xs leading-relaxed">{JSON.stringify(report.body, null, 2)}</pre>
+          </details>
+        )}
         {c.trials.length > 0 && (
           <Section title="Выданные пробные лицензии">
             <div className="divide-y rounded-lg border">
@@ -492,7 +500,7 @@ const ClientDialogs = ({ c }: { c: Client }) => {
   );
 };
 
-// ── Счета и платежи ─────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Счета self-hosted ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 const invoiceBadge = (v: Invoice) =>
   v.status === "paid" ? <Badge variant="success-light">Оплачен</Badge> : v.status === "late" ? <Badge variant="destructive-light">Просрочен</Badge> : <Badge variant="warning-light">Выставлен</Badge>;
@@ -505,25 +513,14 @@ export const BillsScreen = () => {
   const invoices = [...s.invoices].sort((a, b) => ORDER[a.status] - ORDER[b.status]);
   const unpaid = invoices.filter((v) => v.status !== "paid");
   const payInvoice = s.invoices.find((v) => v.id === s.who);
-  const payment = s.payments.find((p) => p.id === s.who);
   return (
-    <CloudWindow active="bills" title="Счета и платежи">
+    <CloudWindow active="bills" title="Счета self-hosted">
       <Page wide>
         <SettingsHeader
-          description="Счета за лицензию сервера, места, доплаты и продление обновлений. «Оплачен» ставится вручную, платежи без совпадения разбираются отдельно."
-          title="Счета и платежи"
+          description={`Счета за лицензию сервера, места, доплаты и продление обновлений. Оплата отмечается вручную. Не оплачено: ${unpaid.length}.`}
+          title="Счета self-hosted"
         />
-        <Tabs onValueChange={(v) => s.go("bills", { tab: String(v) })} value={s.tab}>
-          <TabsList variant="line">
-            <TabsTrigger value="bills">
-              Счета <span className="text-muted-foreground ml-1 tabular-nums">{unpaid.length}</span>
-            </TabsTrigger>
-            <TabsTrigger value="review">
-              Разобрать <span className="text-muted-foreground ml-1 tabular-nums">{s.payments.length}</span>
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-        {s.tab === "bills" ? (
+        {
           phone ? (
             <div className="flex flex-col gap-2">
               {invoices.map((v) => (
@@ -582,37 +579,7 @@ export const BillsScreen = () => {
             </table>
           </div>
           )
-        ) : s.payments.length === 0 ? (
-          <p className="text-muted-foreground">Все платежи разобраны.</p>
-        ) : (
-          <div className="flex flex-col gap-3">
-            <p className="text-muted-foreground">Платежи, которые не совпали со счётом по номеру, ИНН и сумме. Привяжите платёж к счёту или пометьте чужим.</p>
-            <div className="divide-y rounded-lg border">
-              {s.payments.map((p) => (
-                <div className="flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center" key={p.id}>
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">{p.payer}</span>
-                      <span className="font-medium tabular-nums">{money(p.amount)}</span>
-                    </span>
-                    <span className="text-muted-foreground text-xs">
-                      {p.date} · «{p.purpose}»
-                    </span>
-                    <span className="text-warning-foreground text-xs">{p.why}</span>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button onClick={() => s.setDlg("match", p.id)} size="sm">
-                      Привязать к счёту
-                    </Button>
-                    <Button onClick={() => s.markForeign(p)} size="sm" variant="outline">
-                      Чужой
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        }
       </Page>
       <Confirm
         action="Отметить оплаченным"
@@ -628,74 +595,7 @@ export const BillsScreen = () => {
         }
         title="Отметить счёт оплаченным"
       />
-      <MatchDialog key={s.who} open={s.dlg === "match" && !!payment} p={payment} />
       <NoteBar />
     </CloudWindow>
-  );
-};
-
-const MatchDialog = ({ p, open }: { p?: Payment; open: boolean }) => {
-  const s = useP40State();
-  const list = p ? candidates(p, s.invoices) : [];
-  const [pick, setPick] = useState<string | null>(null);
-  const chosen = pick ?? list.find((x) => x.exact)?.v.id ?? null;
-  const target = list.find((x) => x.v.id === chosen)?.v;
-  const close = () => s.setDlg("");
-  return (
-    <Dialog onOpenChange={(o) => !o && close()} open={open}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Привязать платёж к счёту</DialogTitle>
-          <DialogDescription>
-            {p?.payer}, {p && money(p.amount)}, {p?.date}. Счета с той же суммой — сверху.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex max-h-72 flex-col gap-1 overflow-y-auto" role="radiogroup">
-          {list.map(({ v, exact }) => (
-            <button
-              aria-checked={chosen === v.id}
-              className={cn("flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left transition-colors duration-150", chosen === v.id ? "border-foreground/40 bg-muted/60" : "hover:bg-muted/40")}
-              key={v.id}
-              onClick={() => setPick(v.id)}
-              role="radio"
-              type="button"
-            >
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate font-medium">
-                  {v.no} · {clientById(v.clientId).name}
-                </span>
-                <span className="text-muted-foreground truncate text-xs">
-                  {KIND_LABEL[v.kind]}, срок {v.due}
-                </span>
-              </span>
-              <span className="flex shrink-0 items-center gap-2">
-                {exact && <Badge variant="success-light">Сумма совпала</Badge>}
-                <span className="tabular-nums">{money(v.amount)}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-        {target && p && target.amount !== p.amount && (
-          <Alert variant="warning">
-            <TriangleAlert />
-            <AlertDescription>Сумма платежа {money(p.amount)}, сумма счёта {money(target.amount)}. Счёт будет отмечен оплаченным целиком.</AlertDescription>
-          </Alert>
-        )}
-        <DialogFooter>
-          <Button onClick={close} variant="outline">
-            Отмена
-          </Button>
-          <Button
-            disabled={!target}
-            onClick={() => {
-              if (p && target) s.match(p, target);
-              close();
-            }}
-          >
-            Привязать
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 };

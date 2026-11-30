@@ -4,16 +4,16 @@ import { createContext, use, useState } from "react";
 import type { ReactNode } from "react";
 
 import { useProto } from "../memory/frame";
-import { CLIENTS, HUMANS, INVOICES, PAID, PAYMENTS, TRIAL_SERVER, UPDATES_PRICE, clientById, plural } from "./data";
-import type { Client, Human, Invoice, OffWhy, Payment } from "./data";
+import { CLIENTS, HUMANS, INVOICES, PAID, TRIAL_SERVER, UPDATES_PRICE, clientById, plural } from "./data";
+import type { Client, Human, Invoice, OffWhy } from "./data";
 
 // Состояние P40: где человек сейчас (экран и окно — в адресе: `scr`, `dlg`, `c`, `who`) и что он поменял руками
 // (докупил места, сменил почту, выдал код или пробную лицензию, подтвердил перенос, отметил
-// оплату, сопоставил платёж). Остальные ручки — состояния экранов: `st` лицензия, `why` причина выключения,
-// `cs` экран кода, `pl` людей, `tab` счета.
+// оплату, ). Остальные ручки — состояния экранов: `st` лицензия, `why` причина выключения,
+// `cs` экран кода, `pl` людей.
 
 export type Scr = "code" | "license" | "off" | "updates" | "add" | "people" | "clients" | "client" | "bills";
-export type Dlg = "" | "email" | "trial" | "code" | "move" | "pay" | "match";
+export type Dlg = "" | "email" | "trial" | "code" | "move" | "pay";
 
 export const SERVER_SCREENS: Scr[] = ["code", "license", "off", "updates", "add", "people"];
 
@@ -26,8 +26,6 @@ const useP40 = () => {
   const [codes, setCodes] = useState<Record<string, boolean>>({});
   const [moved, setMoved] = useState<string[]>([]);
   const [paid, setPaid] = useState<string[]>([]);
-  const [matched, setMatched] = useState<Record<string, string>>({});
-  const [foreign, setForeign] = useState<string[]>([]);
   const [pendingMail, setPendingMail] = useState<string[]>([]);
 
   const scr = (knobs.scr ?? "license") as Scr;
@@ -49,8 +47,7 @@ const useP40 = () => {
     }
     return x;
   });
-  const invoices: Invoice[] = INVOICES.map((v) => ({ ...v, status: paid.includes(v.id) || Object.values(matched).includes(v.id) ? "paid" : v.status }));
-  const payments: Payment[] = PAYMENTS.filter((p) => !matched[p.id] && !foreign.includes(p.id));
+  const invoices: Invoice[] = INVOICES.map((v) => ({ ...v, status: paid.includes(v.id) ? "paid" : v.status }));
 
   const go = (s: Scr, extra?: Record<string, string>) => {
     for (const [k, v] of Object.entries(extra ?? {})) setKnob(k, v);
@@ -87,21 +84,12 @@ const useP40 = () => {
       setPaid((x) => [...x, v.id]);
       say(`Счёт ${v.no} отмечен оплаченным`);
     },
-    markForeign: (p: Payment) => {
-      setForeign((x) => [...x, p.id]);
-      say(`Платёж ${p.payer} помечен чужим`);
-    },
     pendingMail,
-    match: (p: Payment, v: Invoice) => {
-      setMatched((x) => ({ ...x, [p.id]: v.id }));
-      say(`Платёж сопоставлен со счётом ${v.no}, счёт оплачен`);
-    },
     moveConfirm: (c: Client) => {
       setMoved((x) => [...x, c.id]);
       say(`«${c.name}»: перенос подтверждён, прежняя установка перейдёт в «перенесена»`);
     },
     off: (knobs.why ?? "unpaid") as OffWhy,
-    payments,
     pl: knobs.pl ?? "free",
     renew: () => {
       setRenewed(true);
@@ -114,7 +102,6 @@ const useP40 = () => {
       if (who !== undefined) setKnob("who", who);
       setKnob("dlg", d);
     },
-    tab: knobs.tab ?? "bills",
     trial,
     trialGrant: (c: Client, t: Client["trials"][number]) => {
       setTrials((x) => ({ ...x, [c.id]: t }));

@@ -44,7 +44,7 @@ const CLOUD_NAV: { title: string; items: (NavItem & { id: string })[] }[] = [
   {
     items: [
       { id: "clients", label: "Клиенты", scr: "clients" },
-      { id: "bills", label: "Счета и платежи", scr: "bills" },
+      { id: "bills", label: "Счета self-hosted", scr: "bills" },
     ],
     title: "Self-hosted",
   },

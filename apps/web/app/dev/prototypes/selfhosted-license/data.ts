@@ -339,26 +339,46 @@ export const INVOICES: Invoice[] = [
   { amount: 10 * SEAT_PRICE, clientId: "primer", due: "1 декабря 2026", effect: "", id: "v6", issued: "25 ноября 2026", kind: "seats", no: "2026-0430", status: "paid" },
 ];
 
-export interface Payment {
-  id: string;
-  date: string;
-  payer: string;
-  amount: number;
-  purpose: string;
-  why: string;
+export const clientById = (id: string) => CLIENTS.find((c) => c.id === id) ?? CLIENTS[0]!;
+
+// ── Последний отчёт установки (виден суперюзеру как есть) ──────────────────────────────────────────────────────────────
+
+interface ReportError {
+  code: string;
+  component: string;
+  count: number;
+  /** Обезличенный номер человека. */
+  actor: string;
+  provider?: string;
+  status?: number;
 }
 
-export const PAYMENTS: Payment[] = [
-  { amount: UPDATES_PRICE, date: "1 декабря 2026", id: "pay1", payer: "ООО «Пример»", purpose: "Продление, без номера счёта", why: "Номер счёта и ИНН не найдены" },
-  { amount: 8 * SEAT_PRICE, date: "1 декабря 2026", id: "pay2", payer: "Основа ООО", purpose: "Места за декабрь", why: "Плательщик не совпал с клиентом" },
-  { amount: 15000, date: "30 ноября 2026", id: "pay3", payer: "ИП Тестов А. А.", purpose: "Оплата", why: "Сумма не совпала со счётом" },
-];
+/** Ошибки по клиентам: без текстов, только код, часть системы и число раз. */
+const REPORT_ERRORS: Record<string, ReportError[]> = {
+  etalon: [{ actor: "5be07a91", code: "memory.queue-timeout", component: "worker", count: 4 }],
+  primer: [
+    { actor: "a3f9c1d2", code: "chat.stream-failed", component: "app", count: 3, provider: "openai-compatible", status: 504 },
+    { actor: "5be07a91", code: "memory.queue-timeout", component: "worker", count: 1 },
+  ],
+};
 
-/** Какие счета подходят к платежу: сначала совпавшие по сумме. */
-export const candidates = (p: Payment, invoices: Invoice[]) =>
-  invoices
-    .filter((v) => v.status !== "paid")
-    .map((v) => ({ exact: v.amount === p.amount, v }))
-    .sort((a, b) => Number(b.exact) - Number(a.exact));
-
-export const clientById = (id: string) => CLIENTS.find((c) => c.id === id) ?? CLIENTS[0]!;
+/** Тело последнего отчёта клиента и когда он пришёл; `null`, если установки нет. */
+export const reportFor = (c: Client) => {
+  const i = c.installs.find((x) => x.status === "active" && !x.waiting) ?? c.installs.find((x) => x.status === "active");
+  if (!i) return null;
+  const invited = c.used > 2 ? 1 : 0;
+  return {
+    at: i.lastSeen.replace(", ", " в "),
+    body: {
+      installationId: i.id,
+      version: i.version,
+      seatsUsed: c.used,
+      people: c.used - invited,
+      invited,
+      clockSkew: i.flags.includes("skew"),
+      clockAhead: false,
+      ownerChanges: i.flags.includes("owners") ? [{ seat: "7c20de", count: 5 }] : [],
+      errors: REPORT_ERRORS[c.id] ?? [],
+    },
+  };
+};
