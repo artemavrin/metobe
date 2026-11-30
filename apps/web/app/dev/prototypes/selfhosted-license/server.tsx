@@ -7,7 +7,7 @@ import { Button } from "@metobe/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@metobe/ui/components/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@metobe/ui/components/dropdown-menu";
 import { Input } from "@metobe/ui/components/input";
-import { CircleAlert, Clock, Ellipsis, KeyRound, Minus, PackageOpen, Plus, RefreshCw, ServerOff, TriangleAlert, UserPlus } from "lucide-react";
+import { Check, CircleAlert, Clock, Ellipsis, KeyRound, Minus, PackageOpen, Plus, RefreshCw, ServerOff, TriangleAlert, UserPlus } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -19,7 +19,7 @@ import { NoteBar } from "../_orgs/frame";
 import { useProto } from "../memory/frame";
 import { usePhone } from "../privacy/frame";
 import { Center, Page, ServerWindow } from "./frame";
-import { OFF_REASONS, ROLE_LABEL, SEAT_PRICE, TRIAL_LIMITS, UPDATES_ENDED, UPDATES_PRICE, DAYS_IN_MONTH, DAYS_LEFT, money, plural, topUp } from "./data";
+import { OFF_REASONS, PAID, ROLE_LABEL, SEAT_PRICE, TRIAL_LIMITS, UPDATES_ENDED, UPDATES_PRICE, DAYS_IN_MONTH, DAYS_LEFT, money, plural, topUp } from "./data";
 import type { Human } from "./data";
 import { useP40State } from "./state";
 
@@ -124,6 +124,62 @@ export const CodeScreen = () => {
   );
 };
 
+// ── Активация обычной лицензии вместо пробной ────────────────────────────────────────────────────────────────────────
+
+/** Поле кода: пробная лицензия → обычная. Состояния `act=wrong|unpaid`; успех — `onDone`. */
+const ActivateBox = ({ onDone }: { onDone: () => void }) => {
+  const s = useP40State();
+  const [code, setCode] = useState(s.act === "" ? "" : "K7Q2M-9XPD4-RV3HT-8WNC6-J5F");
+  const [touched, setTouched] = useState(false);
+  const empty = touched && code.trim() === "";
+  return (
+    <div className="bg-card flex flex-col gap-3 rounded-lg border p-4">
+      <div className="flex flex-col gap-0.5">
+        <h2 className="font-medium">Активировать лицензию</h2>
+        <p className="text-muted-foreground text-xs">Данные и люди сохранятся.</p>
+      </div>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Input
+          aria-invalid={s.act === "wrong" || empty}
+          aria-label="Код активации"
+          autoComplete="off"
+          className="flex-1 font-mono tracking-wide"
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXX"
+          spellCheck={false}
+          value={code}
+        />
+        <Button
+          onClick={() => {
+            setTouched(true);
+            if (code.trim() !== "") onDone();
+          }}
+        >
+          Активировать
+        </Button>
+      </div>
+      {empty && <p className="text-destructive text-xs">Введите код.</p>}
+      {s.act === "wrong" && (
+        <Alert variant="destructive">
+          <CircleAlert />
+          <AlertTitle>Код не найден</AlertTitle>
+          <AlertDescription>Код введён неверно или заменён новым. Проверьте код или запросите новый у поставщика лицензии.</AlertDescription>
+        </Alert>
+      )}
+      {s.act === "unpaid" && (
+        <Alert variant="warning">
+          <TriangleAlert />
+          <AlertTitle>Оплата не поступила</AlertTitle>
+          <AlertDescription>Лицензия выдаётся после оплаты счёта. Когда оплата поступит, нажмите «Активировать» ещё раз.</AlertDescription>
+        </Alert>
+      )}
+      <a className="text-muted-foreground hover:text-foreground w-fit text-xs underline underline-offset-2 transition-colors duration-150" href="#">
+        Как купить
+      </a>
+    </div>
+  );
+};
+
 // ── Выключенный сервер ──────────────────────────────────────────────────────────────────────────────────────────────
 
 export const OffScreen = () => {
@@ -148,7 +204,7 @@ export const OffScreen = () => {
             <Badge variant="destructive-light">Выключен</Badge>
           </Row>
           <Row label="Оплачено до">
-            <span className="tabular-nums">{s.off === "unpaid" ? "30 ноября 2026" : "31 декабря 2026"}</span>
+            <span className="tabular-nums">{s.off === "unpaid" ? "30 ноября 2026" : s.off === "trial" ? "6 декабря 2026" : "31 декабря 2026"}</span>
           </Row>
           <Row label="Последняя связь с Metobe">
             <span className="tabular-nums">сегодня в 09:12</span>
@@ -158,6 +214,9 @@ export const OffScreen = () => {
           </Row>
         </Rows>
         <p className="text-muted-foreground">{r.hint}</p>
+        {s.off === "trial" ? (
+          <ActivateBox onDone={() => s.go("license", { act: "done", st: "trial" })} />
+        ) : (
         <div className="flex flex-col gap-2">
           <label className="flex flex-col gap-1.5">
             <span className="text-sm font-medium">Новая лицензия или код активации</span>
@@ -169,6 +228,7 @@ export const OffScreen = () => {
             </div>
           </label>
         </div>
+        )}
         <div>
           <Button onClick={() => say("Связь с узлом: проверка запущена")} variant="outline">
             <RefreshCw />
@@ -259,12 +319,20 @@ export const LicenseScreen = ({ dialogOpen }: { dialogOpen?: boolean }) => {
             Проверить сейчас
           </Button>
         </div>
+        {s.act === "done" && s.base === PAID && (
+          <Alert variant="success">
+            <Check />
+            <AlertTitle>Лицензия активирована</AlertTitle>
+            <AlertDescription>Данные и люди сохранены. Пробная метка и жёсткие лимиты сняты, места и даты взяты из новой лицензии.</AlertDescription>
+          </Alert>
+        )}
+        {s.trial && <ActivateBox onDone={() => s.setAct("done")} />}
         {s.trial && (
           <Alert variant="info">
             <Clock />
             <AlertTitle>Пробная лицензия: до 6 декабря 2026</AlertTitle>
             <AlertDescription>
-              7 дней и 3 места. Лимиты на человека: 5 часов — {money(TRIAL_LIMITS.fiveHours)}, неделя — {money(TRIAL_LIMITS.week)}. Админ может ужесточить лимиты, ослабить нельзя. После оплаты сервер получит обычную лицензию без переустановки.
+              7 дней и 3 места. Лимиты на человека: 5 часов — {money(TRIAL_LIMITS.fiveHours)}, неделя — {money(TRIAL_LIMITS.week)}. Админ может ужесточить лимиты, ослабить нельзя.
             </AlertDescription>
           </Alert>
         )}

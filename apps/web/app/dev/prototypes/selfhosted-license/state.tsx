@@ -29,11 +29,14 @@ const useP40 = () => {
   const [pendingMail, setPendingMail] = useState<string[]>([]);
 
   const scr = (knobs.scr ?? "license") as Scr;
-  const trial = knobs.st === "trial";
+  // Пробная лицензия и её люди; после активации обычной (`act=done`) лимиты и метка пропадают, люди остаются.
+  const trialStart = knobs.st === "trial";
+  const act = knobs.act ?? "";
+  const trial = trialStart && act !== "done";
   const base = trial ? TRIAL_SERVER : PAID;
 
   // У пробной лицензии 3 места и свои люди: двое включены.
-  const humans: Human[] = (trial ? HUMANS.filter((h) => h.id === "p1" || h.id === "p2") : HUMANS).map((h) => ({ ...h, email: emails[h.id] ?? h.email }));
+  const humans: Human[] = (trialStart ? HUMANS.filter((h) => h.id === "p1" || h.id === "p2") : HUMANS).map((h) => ({ ...h, email: emails[h.id] ?? h.email }));
   const clients: Client[] = CLIENTS.map((c) => {
     let x: Client = { ...c };
     const t = trials[c.id];
@@ -103,6 +106,8 @@ const useP40 = () => {
       setKnob("dlg", d);
     },
     trial,
+    act,
+    setAct: (v: string) => setKnob("act", v),
     trialGrant: (c: Client, t: Client["trials"][number]) => {
       setTrials((x) => ({ ...x, [c.id]: t }));
       say(`«${c.name}»: выдана пробная лицензия до ${t.until}`);

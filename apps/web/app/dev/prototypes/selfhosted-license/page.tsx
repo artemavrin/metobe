@@ -11,8 +11,8 @@ import { P40Provider, useP40State } from "./state";
 // P40 · лицензия и главный узел (D49, ORGS-PLAN §14, ARCHITECTURE §21), светлая тема, моковые данные. Сервер клиента:
 // ввод кода, «Лицензия», выключенный сервер с причиной, «Обновления закончились», «Добавить места», «Люди» (место
 // смена почты). Раздел суперюзера: клиенты self-hosted и карточка клиента, счета.
-// Всё в адресе: `scr=code|license|off|updates|add|people|clients|client|bills`, `st=paid|trial` (лицензия),
-// `why=unpaid|moved|revoked` (выключен), `cs=empty|wrong|unpaid|move|wait` (экран кода), `pl=free|full` (люди),
+// Всё в адресе: `scr=code|license|off|updates|add|people|clients|client|bills`, `st=paid|trial` (лицензия) и `act=wrong|unpaid|done` (активация обычной лицензии вместо пробной),
+// `why=unpaid|moved|revoked|trial` (выключен), `cs=empty|wrong|unpaid|move|wait` (экран кода), `pl=free|full` (люди),
 // `c=<клиент>` и `dlg=code|trial|move` (карточка), `dlg=pay&who=<id>` (счета),
 // `dlg=email&who=<id>` (люди); телефон — `sz=phone`. Все числа и даты выдуманы; «сегодня» — 2 декабря 2026.
 
@@ -66,8 +66,11 @@ const ParamRows = () => {
   if (scr === "code") {
     rows.push(["cs", "код", [["empty", "пусто"], ["wrong", "неверный"], ["unpaid", "не оплачено"], ["move", "перенос"], ["wait", "ждёт"]]]);
   }
-  if (scr === "license" || scr === "add") rows.push(["st", "лицензия", [["paid", "обычная"], ["trial", "пробная"]]]);
-  if (scr === "off") rows.push(["why", "причина", [["unpaid", "не оплачено"], ["moved", "перенесён"], ["revoked", "отозван"]]]);
+  if (scr === "license" || scr === "add") {
+    rows.push(["st", "лицензия", [["paid", "обычная"], ["trial", "пробная"]]]);
+    if (knobs.st === "trial") rows.push(["act", "активация", [["", "нет"], ["wrong", "неверный"], ["unpaid", "не оплачено"], ["done", "готово"]]]);
+  }
+  if (scr === "off") rows.push(["why", "причина", [["unpaid", "не оплачено"], ["moved", "перенесён"], ["revoked", "отозван"], ["trial", "пробная"]]]);
   if (scr === "people") rows.push(["pl", "места", [["free", "есть свободное"], ["full", "мест нет"]]]);
   if (scr === "client") {
     rows.push([
@@ -109,7 +112,7 @@ const ParamRows = () => {
 };
 
 const SelfHostedLicensePage = () => (
-  <ProtoProvider defaults={{ c: "primer", cs: "empty", dlg: "", pl: "free", scr: "license", st: "paid", who: "", why: "unpaid" }}>
+  <ProtoProvider defaults={{ c: "primer", act: "", cs: "empty", dlg: "", pl: "free", scr: "license", st: "paid", who: "", why: "unpaid" }}>
     <P40Provider>
       <Picker params={<ParamRows />} variants={[{ Component: Screen, name: "Экраны" }]} />
     </P40Provider>
