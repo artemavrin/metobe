@@ -1,0 +1,6 @@
+{
+  "checkP95us": 0.6,
+  "checkP99us": 0.8,
+  "node": "v23.6.1",
+  "verifyP95us": 90.7
+}
