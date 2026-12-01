@@ -9,8 +9,11 @@ import { TAGLINES } from "@/content/site";
 // looping clip of someone at work facing left toward the form, a diagonal edge, a line about what Metobe gives.
 // Always dark, like a photo, in both themes. Wide screens only — a phone gets no panel and no video download.
 
-/** VP9 WebM, 4:5, 8 s loops without audio; the poster is each clip's first frame. */
-const CLIPS = [1, 2, 3, 4].map((n) => ({
+/**
+ * VP9 WebM, 8 s loops without audio (1–4 are 4:5, 5 is 3:4 — the panel crops to cover either); the poster is each
+ * clip's first frame. Clip 5 is a true loop: its first and last frame are the same picture.
+ */
+const CLIPS = [1, 2, 3, 4, 5].map((n) => ({
   poster: `/_site/brand/brand-${n}.webp`,
   src: `/_site/brand/brand-${n}.webm`,
 }));
