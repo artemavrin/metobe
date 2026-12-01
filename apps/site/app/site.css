@@ -1,0 +1,104 @@
+/*
+ * What the shared theme has no utility for. Everything here moves transform and opacity only, and every motion has
+ * its reduced-motion twin at the bottom: the end state, shown at once.
+ */
+
+/* The tab on show fills its rail while the scene plays: a column beside the window on wide screens, a line under the
+   chip on narrow ones. Without data-running (paused, or the person took over) the rail stands full. */
+@keyframes tab-progress-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes tab-progress-y {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+.tab-progress {
+  transform-origin: left;
+  animation: tab-progress-x var(--tab-duration, 7000ms) linear both;
+}
+.tab-progress[data-running="false"] {
+  animation: none;
+}
+@media (min-width: 1024px) {
+  .tab-progress {
+    transform-origin: top;
+    animation-name: tab-progress-y;
+  }
+}
+
+/* A bar of the chart grows from its left edge; --i staggers the rows. */
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.bar-grow {
+  transform-origin: left;
+  animation: bar-grow 700ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation-delay: calc(var(--base, 0ms) + var(--i, 0) * 90ms);
+}
+
+/* A step of the model's work: the spinner hands over to a check at --done. */
+@keyframes step-out {
+  to {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.step-spin {
+  animation:
+    spin 1s linear infinite,
+    step-out 160ms ease-out var(--done, 800ms) forwards;
+}
+.step-done {
+  opacity: 0;
+  animation: step-in 200ms cubic-bezier(0.23, 1, 0.32, 1) var(--done, 800ms)
+    forwards;
+}
+
+/* A link to a section stops under the sticky bar; the scroll glides only for people who allow motion. */
+html {
+  scroll-padding-top: 4.5rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-progress,
+  .bar-grow {
+    animation: none;
+  }
+  .step-spin {
+    animation: none;
+    opacity: 0;
+  }
+  .step-done {
+    animation: none;
+    opacity: 1;
+  }
+}
