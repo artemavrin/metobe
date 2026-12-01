@@ -4,14 +4,11 @@ import { cn } from "@metobe/ui/lib/utils";
 export const SectionHead = ({
   id,
   title,
-  accent,
   text,
   className,
 }: {
   id: string;
   title: string;
-  /** The heading's last words, set in the accent face. */
-  accent?: string;
   text?: string;
   className?: string;
 }) => (
@@ -21,12 +18,6 @@ export const SectionHead = ({
       id={id}
     >
       {title}
-      {accent && (
-        <>
-          {" "}
-          <span className="accent">{accent}</span>
-        </>
-      )}
     </h2>
     {text && (
       <p className="text-muted-foreground mt-4 text-lg leading-relaxed text-pretty">

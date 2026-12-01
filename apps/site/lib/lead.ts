@@ -21,6 +21,10 @@ export const HOSTING_LABELS: Record<HostingId, string> = {
   unknown: "Пока не знаю",
 };
 
+/** A typed address that can be a mailbox at all; the server checks it properly. */
+export const looksLikeEmail = (value: string) =>
+  /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u.test(value.trim());
+
 /** The edition of the consent text the person agreed to; it travels with the request. */
 export const CONSENT_VERSION = "2026-12-01";
 

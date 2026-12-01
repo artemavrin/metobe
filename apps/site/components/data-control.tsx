@@ -13,12 +13,7 @@ export const DataControl = () => (
   <section aria-labelledby="data-title" className="py-20 lg:py-28" id="data">
     <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-2 lg:gap-16">
       <div>
-        <SectionHead
-          id="data-title"
-          text={DATA.text}
-          accent={DATA.accent}
-          title={DATA.title}
-        />
+        <SectionHead id="data-title" text={DATA.text} title={DATA.title} />
         <ul className="mt-8 space-y-3.5">
           {DATA.points.map((point) => (
             <li className="flex gap-3 leading-relaxed" key={point}>

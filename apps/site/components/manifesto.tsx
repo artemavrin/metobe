@@ -1,16 +1,21 @@
 import type { CSSProperties } from "react";
 
 import { MANIFESTO } from "@/content/site";
+import { nbsp } from "@/lib/typo";
 
-// Why Metobe is built the way it is, as one paragraph that lights up word by word while it crosses the screen (a CSS
-// view timeline in site.css: no script, and every word simply stands lit where the browser cannot do it), then the
-// three rules that follow from it.
+// What the name means — «me to be», the person on their best working day — as one paragraph that lights up word by
+// word while it crosses the screen (a CSS view timeline in site.css: no script, and every word simply stands lit where
+// the browser cannot do it), then the three rules the product keeps so that the person stays the one in charge.
 
 export const Manifesto = () => {
-  const words = MANIFESTO.text.split(" ");
+  const words = nbsp(MANIFESTO.text).split(" ");
   const count = words.length;
   return (
-    <section aria-labelledby="manifesto-title" className="py-20 lg:py-28">
+    <section
+      aria-labelledby="manifesto-title"
+      className="scroll-mt-16 py-20 lg:py-28"
+      id="why"
+    >
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
         <h2
           className="text-muted-foreground flex items-center gap-2 font-mono text-xs tracking-[0.06em] uppercase"

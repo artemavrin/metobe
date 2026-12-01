@@ -10,45 +10,51 @@ export const NAV = [
 /** The public sales address: the footer and the line under a request that could not be sent. */
 export const CONTACT_EMAIL = "ai@kaminsoft.ru";
 
-/** The same lines as the sign-in panel (authBrand.taglines in packages/i18n): the site and the product speak alike. */
-export const TAGLINES = [
-  {
-    text: "Черновики, разбор материалов, поиск и проверка — Metobe берёт рутину на себя, а вы занимаетесь главным.",
-    title: "Меньше рутины, больше результата",
-  },
-  {
-    text: "Разобраться, написать, проверить, решить — помощник рядом в любой задаче.",
-    title: "Каждый день — чуть сильнее",
-  },
-  {
-    text: "Думайте вслух, спрашивайте, пробуйте — Metobe помогает довести мысль до результата.",
-    title: "Второй мозг для вашей работы",
-  },
-  {
-    text: "Ответы, идеи и черновики за минуты — и остаётся время на то, что можете сделать только вы.",
-    title: "Успевайте больше за тот же день",
-  },
-  {
-    text: "У каждого в команде — сильный помощник, и вся команда движется быстрее.",
-    title: "Команда в лучшей форме",
-  },
-] as const;
-
 export const HERO = {
-  accent: "для всей команды",
   note: "Покажем Metobe на ваших задачах и откроем пробный доступ",
-  pill: "Помнит обещания и напоминает о них",
-  text: "Сильные модели в одном окне — с памятью о ваших делах, задачами по расписанию и инструментами компании.",
-  title: "ИИ-рабочее место",
+  pill: "Что значит название",
+  text: "**Metobe** — ИИ-рабочее место для всей команды. Сильные модели, **память о делах** и **задачи по расписанию** — в одном окне.",
+  title: "Работайте как в\u00A0свой лучший день",
 } as const;
+
+/** The name, unpacked (a no-break space keeps a short word with the next, as Russian type wants): the first-person lines of the hero that speaks for the person, one per scene of the product. */
+export const ME_TO_BE: Record<SceneId, string> = {
+  guard: "Я не\u00A0показываю модели лишнего",
+  memory: "Я помню каждое обещание",
+  report: "Я прихожу на\u00A0встречу с\u00A0цифрами",
+  task: "Я начинаю утро с\u00A0готовой сводки",
+};
+
+/** What the name means, said once and plainly; the hero variants and the «Почему Metobe» block take from here. */
+export const NAME = {
+  origin: "от англ. «me to be»",
+  /** The name taken apart, word by word, as in a dictionary. */
+  parts: [
+    { term: "me", text: "Я. Каждый в команде — от менеджера до директора." },
+    {
+      term: "to be",
+      text: "Каким я бываю в свой лучший рабочий день: помню обещания, прихожу с цифрами, отвечаю вовремя.",
+    },
+    {
+      term: "Metobe",
+      text: "ИИ-рабочее место, с которым такой день становится обычным.",
+    },
+  ],
+  phonetic: "[miː tə biː]",
+  short: "Каким я бываю в свой лучший рабочий день",
+} as const;
+
+/** Three facts under the first heading; short enough for one line on a phone. */
+export const HERO_FACTS = [
+  "Облако в России или ваш сервер",
+  "Модели на ваш выбор",
+  "Чаты не видит даже админ",
+] as const;
 
 export const MODELS_LABEL = "Работает с моделями, которые выберете вы";
 
 export const PRODUCT = {
-  accent: "выглядит в работе",
-  note: "Данные в примерах выдуманные.",
-  text: "Четыре обычных момента рабочего дня.",
-  title: "Посмотрите, как это",
+  note: "Сцены — из настоящего интерфейса, данные в примерах выдуманные.",
 } as const;
 
 export type SceneId = "report" | "task" | "memory" | "guard";
@@ -86,7 +92,6 @@ export const SCENES: readonly {
 ];
 
 export const FEATURES = {
-  accent: "Metobe",
   items: [
     {
       icon: "chart",
@@ -120,11 +125,10 @@ export const FEATURES = {
     },
   ],
   text: "Не только чат: Metobe работает с данными компании, помнит дела и делает работу по расписанию.",
-  title: "Что умеет",
+  title: "Что умеет Metobe",
 } as const;
 
 export const DATA = {
-  accent: "под контролем",
   maskNote: "В ответе — снова настоящие значения.",
   masks: [
     { kind: "Имя", masked: "[Человек 1]", raw: "Иван Петров" },
@@ -142,11 +146,10 @@ export const DATA = {
     "Чаты людей админ не видит.",
   ],
   text: "Что уходит в модель, видно у каждого ответа.",
-  title: "Данные",
+  title: "Данные под контролем",
 } as const;
 
 export const ADMIN = {
-  accent: "без микроменеджмента",
   people: [
     { initials: "АК", name: "Анна Ковалёва", share: 62 },
     { initials: "ДО", name: "Дмитрий Орлов", share: 38 },
@@ -161,7 +164,7 @@ export const ADMIN = {
     "Чаты людей админ не видит — только расход и лимиты.",
   ],
   text: "Админ настраивает доступ и видит расход, а люди просто работают.",
-  title: "Команда под присмотром —",
+  title: "Команда под присмотром — без микроменеджмента",
   weeks: [
     { label: "1–7", value: 46 },
     { label: "8–14", value: 58 },
@@ -171,7 +174,6 @@ export const ADMIN = {
 } as const;
 
 export const ROLES = {
-  accent: "своя работа",
   items: [
     {
       ask: "Что горит сегодня?",
@@ -196,7 +198,7 @@ export const ROLES = {
     },
   ],
   text: "Четыре роли — четыре обычные задачи.",
-  title: "Каждому —",
+  title: "Каждому — своя работа",
 } as const;
 
 export const PLANS = {
@@ -257,9 +259,8 @@ export const FAQ = {
 } as const;
 
 export const FINAL = {
-  accent: "с командой",
   text: "Оставьте рабочую почту — покажем Metobe на ваших задачах и откроем пробный доступ.",
-  title: "Попробуйте Metobe",
+  title: "Попробуйте Metobe с командой",
 } as const;
 
 export const PRICE_DIALOG = {
@@ -268,7 +269,7 @@ export const PRICE_DIALOG = {
 } as const;
 
 export const MANIFESTO = {
-  label: "Подход",
+  label: "Почему Metobe",
   tenets: [
     {
       label: "Источники",
@@ -283,7 +284,7 @@ export const MANIFESTO = {
       text: "Письма и сообщения наружу уходят после подтверждения человека.",
     },
   ],
-  text: "Команды теряют больше на забытых обещаниях, чем на нехватке информации. Поэтому Metobe помнит, откуда взялся каждый факт, следит, кто что обещал, и спрашивает человека, прежде чем отправить письмо. Он работает с моделями, которые выберете вы, и ему можно доверять, потому что его можно проверить.",
+  text: "Metobe — от английского «me to be»: каким я бываю в свой лучший рабочий день. Помню каждое обещание, прихожу на встречу с цифрами, отвечаю раньше, чем переспросят. Metobe делает такой день обычным — для каждого в команде.",
 } as const;
 
 /** What the installer prints on a fresh server (scripts/install.sh, ARCHITECTURE §2.2). */

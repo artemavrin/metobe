@@ -32,7 +32,6 @@ export const Features = () => (
       <SectionHead
         id="features-title"
         text={FEATURES.text}
-        accent={FEATURES.accent}
         title={FEATURES.title}
       />
       <ul className="bg-border mt-12 grid gap-px overflow-hidden rounded-2xl border sm:grid-cols-2 lg:mt-16 lg:grid-cols-3">

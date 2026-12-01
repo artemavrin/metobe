@@ -14,12 +14,7 @@ export const Roles = () => (
     id="roles"
   >
     <div className="mx-auto max-w-6xl px-5 sm:px-8">
-      <SectionHead
-        id="roles-title"
-        text={ROLES.text}
-        accent={ROLES.accent}
-        title={ROLES.title}
-      />
+      <SectionHead id="roles-title" text={ROLES.text} title={ROLES.title} />
       <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:mt-16 lg:grid-cols-4">
         {ROLES.items.map((item) => (
           <li

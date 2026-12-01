@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { CONSENT_VERSION, formatLead, parseLead, parseUtm } from "./lead";
+import {
+  CONSENT_VERSION,
+  formatLead,
+  looksLikeEmail,
+  parseLead,
+  parseUtm,
+} from "./lead";
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -133,5 +139,16 @@ describe("formatLead", () => {
       utm: { utm_medium: "cpc", utm_source: "ya" },
     });
     expect(out).toContain("Метки: utm_medium=cpc, utm_source=ya");
+  });
+});
+
+describe("looksLikeEmail", () => {
+  it("lets through what can be a mailbox, trimmed", () => {
+    expect(looksLikeEmail(" anna@romashka.ru ")).toBe(true);
+  });
+  it("stops what cannot", () => {
+    for (const bad of ["", "anna", "anna@", "anna@romashka", "a b@c.ru"]) {
+      expect(looksLikeEmail(bad)).toBe(false);
+    }
   });
 });

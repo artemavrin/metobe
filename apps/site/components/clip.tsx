@@ -3,15 +3,19 @@
 import { cn } from "@metobe/ui/lib/utils";
 import { useEffect, useRef, useState } from "react";
 
-// A brand clip for a panel further down the page: picked so it is not the one the first screen shows, and loaded only
-// when the panel comes near — a visitor who never scrolls this far downloads nothing. Wide screens only; reduced motion
-// keeps the still.
+// A brand clip for a panel further down the page, loaded only when the panel comes near — a visitor who never scrolls
+// this far downloads nothing. Wide screens only; reduced motion keeps the still.
 
-const COUNT = 5;
-
-export const Clip = ({ className }: { className?: string }) => {
+/** Clip 5 by default: the true loop made for the request window. */
+export const Clip = ({
+  clip = 5,
+  className,
+}: {
+  clip?: number;
+  className?: string;
+}) => {
   const box = useRef<HTMLDivElement>(null);
-  const [clip, setClip] = useState<number | null>(null);
+  const [near, setNear] = useState(false);
   const [mode, setMode] = useState<"none" | "still" | "video">("none");
 
   useEffect(() => {
@@ -22,14 +26,7 @@ export const Clip = ({ className }: { className?: string }) => {
     const wide = window.matchMedia("(min-width: 1024px)");
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
     const choose = () => {
-      let shown = -1;
-      try {
-        shown = Number(localStorage.getItem("site-brand-clip") ?? -1);
-      } catch {
-        // Storage blocked: any clip will do.
-      }
-      // The first screen's clip is shown + 1; two steps on is never the same one.
-      setClip(((shown + 2 + COUNT) % COUNT) + 1);
+      setNear(true);
       setMode(calm.matches ? "still" : "video");
     };
     const observer = new IntersectionObserver(
@@ -52,7 +49,7 @@ export const Clip = ({ className }: { className?: string }) => {
       ref={box}
       style={{ clipPath: "polygon(22% 0, 100% 0, 100% 100%, 0 100%)" }}
     >
-      {clip !== null && (
+      {near && (
         <>
           {/* oxlint-disable-next-line nextjs/no-img-element -- a decorative still behind the video; no layout to optimise */}
           <img

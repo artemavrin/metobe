@@ -67,12 +67,7 @@ export const AdminBlock = () => (
   <section aria-labelledby="admin-title" className="py-20 lg:py-28" id="admin">
     <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-2 lg:gap-16">
       <div className="lg:order-last">
-        <SectionHead
-          id="admin-title"
-          text={ADMIN.text}
-          accent={ADMIN.accent}
-          title={ADMIN.title}
-        />
+        <SectionHead id="admin-title" text={ADMIN.text} title={ADMIN.title} />
         <ul className="mt-8 space-y-3.5">
           {ADMIN.points.map((point) => (
             <li className="flex gap-3 leading-relaxed" key={point}>

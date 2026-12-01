@@ -17,6 +17,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { submitLead } from "@/app/actions";
 import {
   HOSTING_IDS,
+  looksLikeEmail,
   HOSTING_LABELS,
   TEAM_SIZE_IDS,
   TEAM_SIZE_LABELS,
@@ -29,7 +30,6 @@ import { rise, stepEnter } from "@/lib/motion";
 // block never holds two texts at once and its top edge never moves. The next step slides in from the right, going
 // back slides from the left.
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u;
 const UTM_KEYS = [
   "utm_source",
   "utm_medium",
@@ -269,7 +269,7 @@ const EmailStep = ({
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            if (EMAIL.test(email.trim())) {
+            if (looksLikeEmail(email)) {
               setError(undefined);
               onNext();
               return;
@@ -490,6 +490,8 @@ export const LeadForm = ({
   entrance = false,
   heading = "h1",
   defaultHosting,
+  initialEmail = "",
+  initialStep = "email",
 }: {
   idPrefix?: string;
   /** What stands above the email on the first step: the page's own heading and line. */
@@ -502,12 +504,15 @@ export const LeadForm = ({
   heading?: HeadingLevel;
   /** The hosting chosen in advance, when the form opens from a plan's card. */
   defaultHosting?: HostingId;
+  /** The email already typed elsewhere, when the form opens on its second step. */
+  initialEmail?: string;
+  initialStep?: Step;
 }) => {
-  const [step, setStep] = useState<Step>("email");
+  const [step, setStep] = useState<Step>(initialStep);
   const [back, setBack] = useState(false);
   // Whether a step has been left yet: the first showing of the first step has no slide of its own.
   const [moved, setMoved] = useState(false);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [utm, setUtm] = useState("");
   const [details, setDetails] = useState<Details>({
     ...EMPTY,
