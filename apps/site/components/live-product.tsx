@@ -112,7 +112,7 @@ export const LiveProduct = () => {
         >
           <div className="min-w-0">
             <h2 className="text-3xl leading-[1.1] font-semibold tracking-[-0.025em] text-balance">
-              {PRODUCT.title}
+              {PRODUCT.title} <span className="accent">{PRODUCT.accent}</span>
             </h2>
             <p className="text-muted-foreground mt-3 leading-relaxed">
               {PRODUCT.text}{" "}
@@ -207,7 +207,7 @@ export const LiveProduct = () => {
 
           <div
             aria-labelledby={`live-tab-${scene.id}`}
-            className="focus-visible:ring-ring/50 min-w-0 rounded-2xl outline-none focus-visible:ring-3"
+            className="tilt focus-visible:ring-ring/50 min-w-0 rounded-2xl outline-none focus-visible:ring-3"
             id="live-panel"
             role="tabpanel"
             tabIndex={0}

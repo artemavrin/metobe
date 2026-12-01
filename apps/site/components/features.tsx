@@ -32,13 +32,14 @@ export const Features = () => (
       <SectionHead
         id="features-title"
         text={FEATURES.text}
+        accent={FEATURES.accent}
         title={FEATURES.title}
       />
       <ul className="bg-border mt-12 grid gap-px overflow-hidden rounded-2xl border sm:grid-cols-2 lg:mt-16 lg:grid-cols-3">
         {FEATURES.items.map((item) => {
           const Icon = ICONS[item.icon];
           return (
-            <li className="bg-background p-6 sm:p-8" key={item.title}>
+            <li className="bg-background p-6 sm:p-8" data-spot key={item.title}>
               <span className="bg-background inline-flex size-9 items-center justify-center rounded-lg border shadow-[0_1px_2px_-1px_rgb(0_0_0/0.08)]">
                 <Icon className="text-sidebar-primary size-4.5" />
               </span>

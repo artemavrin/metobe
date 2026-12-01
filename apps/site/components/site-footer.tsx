@@ -7,7 +7,7 @@ const LINK =
   "hover:text-foreground focus-visible:ring-ring/50 rounded-sm transition-colors duration-150 outline-none focus-visible:ring-3";
 
 export const SiteFooter = () => (
-  <footer className="border-t">
+  <footer className="overflow-hidden border-t">
     <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 sm:px-8 md:flex-row md:items-center md:justify-between">
       <div className="flex items-center gap-2.5 text-sm">
         <BrandMark className="size-6 rounded-md text-[10px]" />
@@ -41,6 +41,9 @@ export const SiteFooter = () => (
           </li>
         </ul>
       </nav>
+    </div>
+    <div aria-hidden className="wordmark">
+      metobe
     </div>
   </footer>
 );

@@ -102,3 +102,129 @@ html {
     opacity: 1;
   }
 }
+
+/* ---------- borrowed from mavrinsoft.com, adapted ---------- */
+
+/* A few words of a heading in the accent face, running from the text colour into the brand blue. */
+.accent {
+  font-family: var(--font-accent), ui-serif, Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+  font-size: 1.14em;
+  line-height: 0.9;
+  letter-spacing: -0.01em;
+  padding-right: 0.06em; /* the italic overhang, which background-clip would cut */
+  background: linear-gradient(
+    100deg,
+    var(--foreground) 0%,
+    var(--sidebar-primary) 92%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* A light that follows the pointer over a card; mice only (the script sets --mx and --my). */
+[data-spot] {
+  position: relative;
+  isolation: isolate;
+}
+[data-spot]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 300ms ease;
+  background: radial-gradient(
+    380px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in oklab, var(--sidebar-primary) 10%, transparent),
+    transparent 65%
+  );
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-spot]:hover::before {
+    opacity: 1;
+  }
+}
+
+/* The product window lies back and settles flat as it comes into view: scroll-driven, no script. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .tilt {
+      transform-origin: 50% 100%;
+      animation: flatten linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 38%;
+    }
+    @keyframes flatten {
+      from {
+        transform: perspective(1800px) rotateX(16deg) scale(0.95);
+      }
+      to {
+        transform: none;
+      }
+    }
+  }
+}
+
+/* The manifesto lights up word by word as it crosses the screen. Without support every word stands lit. */
+.manifesto {
+  view-timeline-name: --mf;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .manifesto .mw {
+      animation: lit linear both;
+      animation-timeline: --mf;
+      animation-range: cover var(--s) cover var(--e);
+    }
+    @keyframes lit {
+      from {
+        opacity: 0.18;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+  }
+}
+
+/* A terminal's waiting caret. */
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.caret {
+  animation: caret-blink 1.06s steps(1) infinite;
+}
+
+/* The name across the foot of the page, fading into it. */
+.wordmark {
+  /* Six letters, so larger than mavrinsoft.com's ten: edge to edge, as there */
+  font:
+    600 clamp(80px, 28.5vw, 420px) / 0.8 var(--font-sans),
+    sans-serif;
+  letter-spacing: -0.065em;
+  text-align: center;
+  white-space: nowrap;
+  user-select: none;
+  margin-bottom: -0.1em;
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--foreground) 14%, transparent) 10%,
+    transparent 85%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caret {
+    animation: none;
+  }
+}

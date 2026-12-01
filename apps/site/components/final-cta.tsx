@@ -22,7 +22,7 @@ export const FinalCta = () => (
                 className="text-3xl leading-[1.1] font-semibold tracking-[-0.025em] text-balance sm:text-4xl"
                 id="final-title"
               >
-                {FINAL.title}
+                {FINAL.title} <span className="accent">{FINAL.accent}</span>
               </h2>
               <p className="text-muted-foreground mt-4 max-w-md text-lg leading-relaxed text-pretty">
                 {FINAL.text}

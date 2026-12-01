@@ -1,6 +1,6 @@
 import { buttonVariants } from "@metobe/ui/components/button";
 import { cn } from "@metobe/ui/lib/utils";
-import { EyeOff, Server, ShieldCheck } from "lucide-react";
+import { ChevronRight, EyeOff, Server, ShieldCheck } from "lucide-react";
 
 import { BrandMark } from "@/components/brand-mark";
 import { BrandPanel } from "@/components/brand-panel";
@@ -49,6 +49,21 @@ export const Hero = () => (
             entrance
             intro={
               <>
+                <a
+                  {...rise(
+                    0,
+                    "group bg-background/70 text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 mb-7 inline-flex items-center gap-2 rounded-full border py-1 pr-2.5 pl-2.5 text-[13px] shadow-[0_1px_2px_-1px_rgb(0_0_0/0.06)] transition-colors duration-150 outline-none focus-visible:ring-3"
+                  )}
+                  href="#product"
+                >
+                  {/* A live dot: the one thing on the first screen that moves on its own */}
+                  <span className="relative flex size-2">
+                    <span className="bg-success absolute inline-flex size-full animate-ping rounded-full opacity-60 motion-reduce:animate-none" />
+                    <span className="bg-success relative inline-flex size-2 rounded-full" />
+                  </span>
+                  {HERO.pill}
+                  <ChevronRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                </a>
                 <h1
                   {...rise(
                     0,
@@ -56,6 +71,8 @@ export const Hero = () => (
                   )}
                 >
                   {HERO.title}
+                  <br />
+                  <span className="accent">{HERO.accent}</span>
                 </h1>
                 <p
                   {...rise(

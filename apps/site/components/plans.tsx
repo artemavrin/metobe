@@ -11,6 +11,7 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 
 import { LeadForm } from "@/components/lead-form";
+import { PlanGlimpse } from "@/components/plan-glimpse";
 import { SectionHead } from "@/components/section-head";
 import { PLANS, PRICE_DIALOG } from "@/content/site";
 import type { HostingId } from "@/lib/lead";
@@ -32,6 +33,7 @@ export const Plans = () => {
           {PLANS.items.map((plan) => (
             <li
               className="bg-card flex flex-col rounded-2xl border p-6 sm:p-8"
+              data-spot
               key={plan.title}
             >
               <h3 className="text-xl font-semibold tracking-tight">
@@ -40,6 +42,7 @@ export const Plans = () => {
               <p className="text-muted-foreground mt-2 leading-relaxed">
                 {plan.text}
               </p>
+              <PlanGlimpse hosting={plan.hosting} />
               <ul className="mt-6 flex-1 space-y-3 border-t pt-6">
                 {plan.points.map((point) => (
                   <li

@@ -35,17 +35,20 @@ export const TAGLINES = [
 ] as const;
 
 export const HERO = {
+  accent: "для всей команды",
   note: "Покажем Metobe на ваших задачах и откроем пробный доступ",
+  pill: "Помнит обещания и напоминает о них",
   text: "Сильные модели в одном окне — с памятью о ваших делах, задачами по расписанию и инструментами компании.",
-  title: "ИИ-рабочее место для всей команды",
+  title: "ИИ-рабочее место",
 } as const;
 
 export const MODELS_LABEL = "Работает с моделями, которые выберете вы";
 
 export const PRODUCT = {
+  accent: "выглядит в работе",
   note: "Данные в примерах выдуманные.",
   text: "Четыре обычных момента рабочего дня.",
-  title: "Посмотрите, как это выглядит в работе",
+  title: "Посмотрите, как это",
 } as const;
 
 export type SceneId = "report" | "task" | "memory" | "guard";
@@ -83,6 +86,7 @@ export const SCENES: readonly {
 ];
 
 export const FEATURES = {
+  accent: "Metobe",
   items: [
     {
       icon: "chart",
@@ -116,10 +120,11 @@ export const FEATURES = {
     },
   ],
   text: "Не только чат: Metobe работает с данными компании, помнит дела и делает работу по расписанию.",
-  title: "Что умеет Metobe",
+  title: "Что умеет",
 } as const;
 
 export const DATA = {
+  accent: "под контролем",
   maskNote: "В ответе — снова настоящие значения.",
   masks: [
     { kind: "Имя", masked: "[Человек 1]", raw: "Иван Петров" },
@@ -137,10 +142,11 @@ export const DATA = {
     "Чаты людей админ не видит.",
   ],
   text: "Что уходит в модель, видно у каждого ответа.",
-  title: "Данные под контролем",
+  title: "Данные",
 } as const;
 
 export const ADMIN = {
+  accent: "без микроменеджмента",
   people: [
     { initials: "АК", name: "Анна Ковалёва", share: 62 },
     { initials: "ДО", name: "Дмитрий Орлов", share: 38 },
@@ -155,7 +161,7 @@ export const ADMIN = {
     "Чаты людей админ не видит — только расход и лимиты.",
   ],
   text: "Админ настраивает доступ и видит расход, а люди просто работают.",
-  title: "Команда под присмотром — без микроменеджмента",
+  title: "Команда под присмотром —",
   weeks: [
     { label: "1–7", value: 46 },
     { label: "8–14", value: 58 },
@@ -165,6 +171,7 @@ export const ADMIN = {
 } as const;
 
 export const ROLES = {
+  accent: "своя работа",
   items: [
     {
       ask: "Что горит сегодня?",
@@ -189,7 +196,7 @@ export const ROLES = {
     },
   ],
   text: "Четыре роли — четыре обычные задачи.",
-  title: "Каждому — своя работа",
+  title: "Каждому —",
 } as const;
 
 export const PLANS = {
@@ -250,11 +257,38 @@ export const FAQ = {
 } as const;
 
 export const FINAL = {
+  accent: "с командой",
   text: "Оставьте рабочую почту — покажем Metobe на ваших задачах и откроем пробный доступ.",
-  title: "Попробуйте Metobe с командой",
+  title: "Попробуйте Metobe",
 } as const;
 
 export const PRICE_DIALOG = {
   text: "Назовём цену под вашу команду. Начните с рабочей почты.",
   title: "Узнать цену",
 } as const;
+
+export const MANIFESTO = {
+  label: "Подход",
+  tenets: [
+    {
+      label: "Источники",
+      text: "Каждый факт в памяти ведёт к сообщению, из которого он взят.",
+    },
+    {
+      label: "Контроль",
+      text: "Модели, лимиты и доступы выбирает ваш админ, а не мы.",
+    },
+    {
+      label: "Согласие",
+      text: "Письма и сообщения наружу уходят после подтверждения человека.",
+    },
+  ],
+  text: "Команды теряют больше на забытых обещаниях, чем на нехватке информации. Поэтому Metobe помнит, откуда взялся каждый факт, следит, кто что обещал, и спрашивает человека, прежде чем отправить письмо. Он работает с моделями, которые выберете вы, и ему можно доверять, потому что его можно проверить.",
+} as const;
+
+/** What the installer prints on a fresh server (scripts/install.sh, ARCHITECTURE §2.2). */
+export const INSTALL_LINES = [
+  "docker compose up",
+  "миграции применены",
+  "сервер отвечает",
+] as const;
