@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { AuthHeading, stepEnter } from "@/components/auth/auth-heading";
 import { getAuth } from "@/lib/auth";
+import { isCloud } from "@/lib/cloud";
 
 import { NameForm } from "./name-form";
 
@@ -21,7 +22,7 @@ const NamePage = async () => {
   return (
     <div className={stepEnter()}>
       <AuthHeading title={t("title")}>{t("description")}</AuthHeading>
-      <NameForm />
+      <NameForm legalNote={await isCloud()} />
     </div>
   );
 };

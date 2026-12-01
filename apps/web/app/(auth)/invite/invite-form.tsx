@@ -5,6 +5,7 @@ import { Input } from "@metobe/ui/components/input";
 import { useTranslations } from "next-intl";
 import { useActionState } from "react";
 
+import { LegalNote } from "@/components/auth/legal-note";
 import { SubmitButton } from "@/components/auth/submit-button";
 
 import { accept } from "./actions";
@@ -13,9 +14,12 @@ import type { InviteState } from "./actions";
 export const InviteForm = ({
   token,
   email,
+  legalNote,
 }: {
   token: string;
   email: string | null;
+  /** The cloud's personal-data line under the button (lib/cloud.ts). */
+  legalNote: boolean;
 }) => {
   const [state, action, pending] = useActionState<InviteState, FormData>(
     accept,
@@ -51,6 +55,7 @@ export const InviteForm = ({
         {state.error && <FieldError>{state.error}</FieldError>}
       </Field>
       <SubmitButton pending={pending}>{t("create")}</SubmitButton>
+      {legalNote && <LegalNote />}
     </form>
   );
 };

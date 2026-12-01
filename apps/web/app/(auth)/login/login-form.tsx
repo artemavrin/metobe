@@ -22,6 +22,7 @@ import {
 } from "react";
 
 import { AuthHeading, stepEnter } from "@/components/auth/auth-heading";
+import { LegalNote } from "@/components/auth/legal-note";
 import { SubmitButton } from "@/components/auth/submit-button";
 
 import { sendCode, verifyCode } from "./actions";
@@ -247,7 +248,14 @@ const CodeFooter = ({
   );
 };
 
-export const LoginForm = ({ mailConfigured }: { mailConfigured: boolean }) => {
+export const LoginForm = ({
+  mailConfigured,
+  legalNote,
+}: {
+  mailConfigured: boolean;
+  /** The cloud's personal-data line under the button (lib/cloud.ts). */
+  legalNote: boolean;
+}) => {
   const [state, action, pending] = useActionState<SendCodeState, FormData>(
     sendCode,
     { sent: false }
@@ -310,6 +318,7 @@ export const LoginForm = ({ mailConfigured }: { mailConfigured: boolean }) => {
           {state.error && <FieldError>{state.error}</FieldError>}
         </Field>
         <SubmitButton pending={pending}>{t("send")}</SubmitButton>
+        {legalNote && <LegalNote />}
       </form>
     </div>
   );
