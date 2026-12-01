@@ -73,18 +73,27 @@ const recallVisit = () => {
   }
 };
 
+type HeadingLevel = "h1" | "h2" | "h3";
+
 /** The title of a step and the line under it. */
 const StepHead = ({
   title,
+  level: Heading = "h1",
   children,
 }: {
   title: string;
+  level?: HeadingLevel;
   children?: ReactNode;
 }) => (
   <div className="mb-8">
-    <h1 className="text-3xl leading-tight font-semibold tracking-[-0.025em] text-balance">
+    <Heading
+      className={cn(
+        Heading === "h3" ? "text-xl" : "text-3xl",
+        "leading-tight font-semibold tracking-[-0.025em] text-balance"
+      )}
+    >
       {title}
-    </h1>
+    </Heading>
     {children && (
       <div className="text-muted-foreground mt-3 leading-relaxed">
         {children}
@@ -310,6 +319,7 @@ const EmailStep = ({
 
 const DetailsStep = ({
   idPrefix,
+  heading,
   slide,
   email,
   utm,
@@ -319,6 +329,7 @@ const DetailsStep = ({
   onDone,
 }: {
   idPrefix: string;
+  heading: HeadingLevel;
   slide: string;
   email: string;
   utm: string;
@@ -344,7 +355,7 @@ const DetailsStep = ({
 
   return (
     <form action={action} className={cn(slide, "max-w-lg")} noValidate>
-      <StepHead title="Расскажите о команде">
+      <StepHead level={heading} title="Расскажите о команде">
         <p className="break-words">Заявка для {email}</p>
         <Button
           className="text-muted-foreground mt-1 -ml-2 h-7 gap-1.5 px-2 font-normal"
@@ -451,12 +462,18 @@ const DetailsStep = ({
   );
 };
 
-const DoneStep = ({ email }: { email: string }) => (
+const DoneStep = ({
+  email,
+  heading,
+}: {
+  email: string;
+  heading: HeadingLevel;
+}) => (
   <output className={cn("block", stepEnter())}>
     <span className="bg-primary/10 text-sidebar-primary mb-6 inline-flex size-10 items-center justify-center rounded-xl">
       <Check className="size-5" />
     </span>
-    <StepHead title="Заявка у нас">
+    <StepHead level={heading} title="Заявка у нас">
       Ответим на{" "}
       <span className="text-foreground font-medium break-words">{email}</span> в
       течение рабочего дня и откроем пробный доступ.
@@ -471,6 +488,8 @@ export const LeadForm = ({
   intro,
   note,
   entrance = false,
+  heading = "h1",
+  defaultHosting,
 }: {
   idPrefix?: string;
   /** What stands above the email on the first step: the page's own heading and line. */
@@ -479,6 +498,10 @@ export const LeadForm = ({
   note?: string;
   /** The first step rises into place on load (the first screen); a form further down just appears. */
   entrance?: boolean;
+  /** The level of the step headings: h1 on the first screen, lower inside a section or a dialog. */
+  heading?: HeadingLevel;
+  /** The hosting chosen in advance, when the form opens from a plan's card. */
+  defaultHosting?: HostingId;
 }) => {
   const [step, setStep] = useState<Step>("email");
   const [back, setBack] = useState(false);
@@ -486,7 +509,10 @@ export const LeadForm = ({
   const [moved, setMoved] = useState(false);
   const [email, setEmail] = useState("");
   const [utm, setUtm] = useState("");
-  const [details, setDetails] = useState<Details>(EMPTY);
+  const [details, setDetails] = useState<Details>({
+    ...EMPTY,
+    hosting: defaultHosting ?? EMPTY.hosting,
+  });
 
   useEffect(rememberVisit, []);
 
@@ -497,13 +523,14 @@ export const LeadForm = ({
   };
 
   if (step === "done") {
-    return <DoneStep email={email} />;
+    return <DoneStep email={email} heading={heading} />;
   }
   if (step === "details") {
     return (
       <DetailsStep
         details={details}
         email={email}
+        heading={heading}
         idPrefix={idPrefix}
         onBack={() => go("email", true)}
         onDetails={(patch) => setDetails((d) => ({ ...d, ...patch }))}

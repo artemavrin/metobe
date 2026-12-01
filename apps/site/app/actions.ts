@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 
+import { CONTACT_EMAIL } from "@/content/site";
 import { deliverLead } from "@/lib/deliver";
 import { formatLead, parseLead, parseUtm } from "@/lib/lead";
 import type { LeadState } from "@/lib/lead";
@@ -29,7 +30,7 @@ export const submitLead = async (
     return { status: "ok" };
   }
   return {
-    contact: process.env.SITE_SALES_EMAIL,
+    contact: process.env.SITE_SALES_EMAIL ?? CONTACT_EMAIL,
     message: "Не получилось отправить заявку.",
     status: "error",
   };
