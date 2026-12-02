@@ -3,10 +3,7 @@ import { DataControl } from "@/components/data-control";
 import { Faq } from "@/components/faq";
 import { Features } from "@/components/features";
 import { FinalCta } from "@/components/final-cta";
-import { HeroCentered } from "@/components/heroes/hero-centered";
-import { HeroDark } from "@/components/heroes/hero-dark";
-import { HeroMe } from "@/components/heroes/hero-me";
-import { HeroName } from "@/components/heroes/hero-name";
+import { Hero } from "@/components/hero";
 import { Manifesto } from "@/components/manifesto";
 import { ModelsStrip } from "@/components/models-strip";
 import { Plans } from "@/components/plans";
@@ -14,42 +11,16 @@ import { Roles } from "@/components/roles";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Spotlights } from "@/components/spotlights";
+import type { HeroOption } from "@/content/site";
 
-// The whole landing page around one of the first-screen variants. While a variant is being chosen, / shows the
-// current pick and /lab/<variant> shows each of them in the same page.
+// The whole landing page around one of the first headings. While the heading is being chosen, / shows the first and
+// /lab/<id> shows each of them in the same page.
 
-export const HERO_VARIANTS = ["a", "b", "c", "d"] as const;
-export type HeroVariant = (typeof HERO_VARIANTS)[number];
-
-export const HERO_NAMES: Record<HeroVariant, string> = {
-  a: "Лучший день",
-  b: "Я …",
-  c: "Тёмный",
-  d: "me to be",
-};
-
-const FirstScreen = ({ variant }: { variant: HeroVariant }) => {
-  switch (variant) {
-    case "b": {
-      return <HeroMe />;
-    }
-    case "c": {
-      return <HeroDark />;
-    }
-    case "d": {
-      return <HeroName />;
-    }
-    default: {
-      return <HeroCentered />;
-    }
-  }
-};
-
-export const HomeView = ({ variant }: { variant: HeroVariant }) => (
+export const HomeView = ({ option }: { option: HeroOption }) => (
   <>
-    <SiteHeader overDark={variant === "c"} />
+    <SiteHeader />
     <main>
-      <FirstScreen variant={variant} />
+      <Hero option={option} />
       <ModelsStrip />
       <Manifesto />
       <Features />

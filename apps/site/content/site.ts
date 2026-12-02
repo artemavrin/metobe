@@ -10,41 +10,44 @@ export const NAV = [
 /** The public sales address: the footer and the line under a request that could not be sent. */
 export const CONTACT_EMAIL = "ai@kaminsoft.ru";
 
+/**
+ * The first heading and the line under it. The idea behind the name — a person at their best, with Metobe beside
+ * them — is never spelled out: it is in who the sentence is about (you, not the AI). Four candidates while one is
+ * chosen; /lab/<id> shows each, / shows the first.
+ */
+export const HERO_OPTIONS = [
+  {
+    id: "a",
+    label: "С которым вы лучше",
+    text: "Metobe — рабочее место для всей команды. Сильные модели, память о ваших делах и задачи по расписанию — в одном окне.",
+    title: "ИИ, с которым вы лучше",
+  },
+  {
+    id: "b",
+    label: "Вы помните всё",
+    text: "Metobe держит в памяти договорённости, людей и дела, напоминает вовремя и сам делает то, что повторяется. Для всей команды.",
+    title: "Вы помните всё",
+  },
+  {
+    id: "c",
+    label: "Вы, только лучше",
+    text: "ИИ-рабочее место для всей команды: сильные модели, память о делах и задачи, которые выполняются сами.",
+    title: "Вы, только лучше",
+  },
+  {
+    id: "d",
+    label: "Прямо, как Linear",
+    text: "Сильные модели, память о ваших делах и задачи по расписанию в одном окне. Чтобы каждый работал так, как умеет лучше всего.",
+    title: "ИИ-рабочее место для всей команды",
+  },
+] as const;
+
+export type HeroOption = (typeof HERO_OPTIONS)[number];
+
 export const HERO = {
   note: "Покажем Metobe на ваших задачах и откроем пробный доступ",
-  pill: "Что значит название",
-  text: "**Metobe** — ИИ-рабочее место для всей команды. Сильные модели, **память о делах** и **задачи по расписанию** — в одном окне.",
-  title: "Работайте как в\u00A0свой лучший день",
 } as const;
 
-/** The name, unpacked (a no-break space keeps a short word with the next, as Russian type wants): the first-person lines of the hero that speaks for the person, one per scene of the product. */
-export const ME_TO_BE: Record<SceneId, string> = {
-  guard: "Я не\u00A0показываю модели лишнего",
-  memory: "Я помню каждое обещание",
-  report: "Я прихожу на\u00A0встречу с\u00A0цифрами",
-  task: "Я начинаю утро с\u00A0готовой сводки",
-};
-
-/** What the name means, said once and plainly; the hero variants and the «Почему Metobe» block take from here. */
-export const NAME = {
-  origin: "от англ. «me to be»",
-  /** The name taken apart, word by word, as in a dictionary. */
-  parts: [
-    { term: "me", text: "Я. Каждый в команде — от менеджера до директора." },
-    {
-      term: "to be",
-      text: "Каким я бываю в свой лучший рабочий день: помню обещания, прихожу с цифрами, отвечаю вовремя.",
-    },
-    {
-      term: "Metobe",
-      text: "ИИ-рабочее место, с которым такой день становится обычным.",
-    },
-  ],
-  phonetic: "[miː tə biː]",
-  short: "Каким я бываю в свой лучший рабочий день",
-} as const;
-
-/** Three facts under the first heading; short enough for one line on a phone. */
 export const HERO_FACTS = [
   "Облако в России или ваш сервер",
   "Модели на ваш выбор",
@@ -269,7 +272,7 @@ export const PRICE_DIALOG = {
 } as const;
 
 export const MANIFESTO = {
-  label: "Почему Metobe",
+  label: "Идея",
   tenets: [
     {
       label: "Источники",
@@ -284,7 +287,7 @@ export const MANIFESTO = {
       text: "Письма и сообщения наружу уходят после подтверждения человека.",
     },
   ],
-  text: "Metobe — от английского «me to be»: каким я бываю в свой лучший рабочий день. Помню каждое обещание, прихожу на встречу с цифрами, отвечаю раньше, чем переспросят. Metobe делает такой день обычным — для каждого в команде.",
+  text: "Когда вы в форме, вы помните, о чём договорились, отвечаете раньше, чем спросят, и успеваете то, что откладывали. Metobe нужен, чтобы так было всегда — у каждого в команде.",
 } as const;
 
 /** What the installer prints on a fresh server (scripts/install.sh, ARCHITECTURE §2.2). */

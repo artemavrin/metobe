@@ -20,7 +20,7 @@ import { SHOW_MS, useSceneCycle } from "@/lib/use-scene-cycle";
 // The product under the first heading: a wide window of the real interface, with the four scenes as tabs above it.
 // The scenes take turns while the window is on screen (lib/use-scene-cycle.ts); a pause button is always there.
 
-export const SCENE_ICONS: Record<SceneId, typeof Brain> = {
+const SCENE_ICONS: Record<SceneId, typeof Brain> = {
   guard: ShieldCheck,
   memory: Brain,
   report: ChartColumn,
@@ -28,7 +28,7 @@ export const SCENE_ICONS: Record<SceneId, typeof Brain> = {
 };
 
 /** The rail under the tab on show, filling while its scene plays. */
-export const TabProgress = ({
+const TabProgress = ({
   active,
   running,
 }: {
@@ -45,7 +45,7 @@ export const TabProgress = ({
 );
 
 /** The honest line under every product window: real interface, made-up data. */
-export const DemoNote = ({ className }: { className?: string }) => (
+const DemoNote = ({ className }: { className?: string }) => (
   <p
     className={cn(
       "text-muted-foreground/80 mt-4 text-center font-mono text-xs",
@@ -59,15 +59,12 @@ export const DemoNote = ({ className }: { className?: string }) => (
 export const ProductDemo = ({
   center = false,
   framed = false,
-  note = true,
   tilt = true,
 }: {
   /** Tabs and caption centred over the window, for a centred first screen. */
   center?: boolean;
   /** The window set in a soft outer frame, as on reui.io and cult-ui. */
   framed?: boolean;
-  /** The line under the window; off where the screen around it is drawn by the variant itself. */
-  note?: boolean;
   tilt?: boolean;
 }) => {
   const { active, calm, running, stageProps, stopped, tabProps, toggle } =
@@ -145,7 +142,7 @@ export const ProductDemo = ({
       >
         <AppWindow scene={scene.id} />
       </div>
-      {note && <DemoNote />}
+      <DemoNote />
     </div>
   );
 };

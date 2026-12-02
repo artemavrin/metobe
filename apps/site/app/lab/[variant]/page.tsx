@@ -1,41 +1,39 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { HERO_NAMES, HERO_VARIANTS, HomeView } from "@/components/home-view";
-import type { HeroVariant } from "@/components/home-view";
+import { HomeView } from "@/components/home-view";
+import { HERO_OPTIONS } from "@/content/site";
 
-// The first-screen variants side by side, one page each, until one is chosen; then this route goes. Kept out of search.
+// The first headings side by side, one page each, until one is chosen; then this route goes. Kept out of search.
 
 export const dynamicParams = false;
 
 export const generateStaticParams = () =>
-  HERO_VARIANTS.map((variant) => ({ variant }));
+  HERO_OPTIONS.map((option) => ({ variant: option.id }));
 
 export const metadata: Metadata = { robots: { follow: false, index: false } };
 
-const isVariant = (value: string): value is HeroVariant =>
-  (HERO_VARIANTS as readonly string[]).includes(value);
-
 const LabPage = async ({ params }: PageProps<"/lab/[variant]">) => {
   const { variant } = await params;
-  if (!isVariant(variant)) {
+  const option = HERO_OPTIONS.find((o) => o.id === variant);
+  if (!option) {
     notFound();
   }
   return (
     <>
-      <HomeView variant={variant} />
+      <HomeView option={option} />
       <nav
-        aria-label="Варианты первого экрана"
+        aria-label="Варианты заголовка"
         className="bg-background/90 fixed bottom-4 left-4 z-50 flex items-center gap-1 rounded-full border p-1 text-xs shadow-lg backdrop-blur"
       >
-        {HERO_VARIANTS.map((v) => (
+        {HERO_OPTIONS.map((o) => (
           <a
-            aria-current={v === variant ? "page" : undefined}
+            aria-current={o.id === variant ? "page" : undefined}
             className="text-muted-foreground hover:text-foreground aria-[current=page]:bg-foreground aria-[current=page]:text-background rounded-full px-3 py-1.5 transition-colors"
-            href={`/lab/${v}`}
-            key={v}
+            href={`/lab/${o.id}`}
+            key={o.id}
           >
-            {v.toUpperCase()} · {HERO_NAMES[v]}
+            {o.id.toUpperCase()} · {o.label}
           </a>
         ))}
       </nav>

@@ -11,12 +11,7 @@ import { SiteNav } from "@/components/site-nav";
  * One bar across the top of the whole page: clear over the first screen, a translucent layer with a hairline once the
  * page has moved — content scrolls under it rather than behind an opaque strip.
  */
-export const SiteHeader = ({
-  overDark = false,
-}: {
-  /** The first screen under it is dark: the bar takes the dark tokens until the page moves. */
-  overDark?: boolean;
-}) => {
+export const SiteHeader = () => {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     let frame = 0;
@@ -43,8 +38,7 @@ export const SiteHeader = ({
         "fixed inset-x-0 top-0 z-40 border-b transition-[background-color,border-color] duration-200",
         scrolled
           ? "bg-background/75 supports-[backdrop-filter]:bg-background/60 border-border backdrop-blur-xl"
-          : "border-transparent",
-        overDark && !scrolled && "dark text-foreground"
+          : "border-transparent"
       )}
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-5 sm:px-8">

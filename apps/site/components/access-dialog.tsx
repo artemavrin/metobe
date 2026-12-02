@@ -47,7 +47,7 @@ export const AccessDialog = ({
   </Dialog>
 );
 
-/** Two buttons, as on Vercel and magicui: the request, and a way to look first. */
+/** The request, and beside it a quiet way to look first. */
 export const HeroButtons = ({
   className,
   secondary,
@@ -68,8 +68,8 @@ export const HeroButtons = ({
       </button>
       <a
         className={cn(
-          buttonVariants({ variant: "outline" }),
-          "bg-background/60 h-11 px-5 text-[15px] backdrop-blur"
+          buttonVariants({ variant: "ghost" }),
+          "h-11 px-4 text-[15px]"
         )}
         href={secondary.href}
       >

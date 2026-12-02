@@ -3,9 +3,9 @@ import type { CSSProperties } from "react";
 import { MANIFESTO } from "@/content/site";
 import { nbsp } from "@/lib/typo";
 
-// What the name means — «me to be», the person on their best working day — as one paragraph that lights up word by
-// word while it crosses the screen (a CSS view timeline in site.css: no script, and every word simply stands lit where
-// the browser cannot do it), then the three rules the product keeps so that the person stays the one in charge.
+// The idea in one paragraph — a person at their best, every day — lit word by word while it crosses the screen (a CSS
+// view timeline in site.css: no script, and every word simply stands lit where the browser cannot do it), then the
+// three rules the product keeps so that the person stays the one in charge.
 
 export const Manifesto = () => {
   const words = nbsp(MANIFESTO.text).split(" ");
