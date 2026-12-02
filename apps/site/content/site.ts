@@ -106,29 +106,6 @@ export const BEYOND: {
   ],
 };
 
-/** The toast that follows each answer, as the product would send it. */
-export const LIVE_TOASTS: Record<
-  SceneId,
-  { description: string; title: string }
-> = {
-  guard: {
-    description: "Телефон и почта клиента не ушли в модель",
-    title: "Письмо готово к отправке",
-  },
-  memory: {
-    description: "Договор для Ольги Смирновой",
-    title: "Напомню в пятницу в 10:00",
-  },
-  report: {
-    description: "Обновлять можно по расписанию",
-    title: "Отчёт сохранён",
-  },
-  task: {
-    description: "Итог придёт на почту",
-    title: "Задача создана · будни, 9:00",
-  },
-};
-
 export const HERO_FACTS = [
   "Облако в России или ваш сервер",
   "Модели на ваш выбор",

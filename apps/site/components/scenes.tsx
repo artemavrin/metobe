@@ -17,7 +17,7 @@ const IN =
   "animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:animate-none";
 
 /** One part of a scene, coming in after `delay` ms. */
-const Stage = ({
+export const Stage = ({
   delay,
   children,
   className,
@@ -31,14 +31,14 @@ const Stage = ({
   </div>
 );
 
-const UserSays = ({ children }: { children: ReactNode }) => (
+export const UserSays = ({ children }: { children: ReactNode }) => (
   <Bubble align="end" variant="tinted">
     <BubbleContent>{children}</BubbleContent>
   </Bubble>
 );
 
 /** The answer's side: the mark of the product and what it says. */
-const ModelSays = ({ children }: { children: ReactNode }) => (
+export const ModelSays = ({ children }: { children: ReactNode }) => (
   <div className="flex gap-2.5">
     <BrandMark className="mt-0.5 size-6 shrink-0 rounded-md text-[10px]" />
     <div className="min-w-0 flex-1 space-y-3 text-sm leading-relaxed">
@@ -48,7 +48,13 @@ const ModelSays = ({ children }: { children: ReactNode }) => (
 );
 
 /** A step of the model's work: a spinner that hands over to a check, so the wait has a name. */
-const Step = ({ done, children }: { done: number; children: ReactNode }) => (
+export const Step = ({
+  done,
+  children,
+}: {
+  done: number;
+  children: ReactNode;
+}) => (
   <div className="text-muted-foreground flex items-center gap-2 text-[13px]">
     <span className="relative inline-flex size-4 shrink-0 items-center justify-center">
       <LoaderCircle
@@ -64,7 +70,7 @@ const Step = ({ done, children }: { done: number; children: ReactNode }) => (
   </div>
 );
 
-const Card = ({
+export const Card = ({
   children,
   className,
 }: {
