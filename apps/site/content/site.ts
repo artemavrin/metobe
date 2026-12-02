@@ -12,23 +12,10 @@ export const CONTACT_EMAIL = "ai@kaminsoft.ru";
 
 /**
  * The first heading, over the live composer. The idea behind the name — a person at their best, not only at work,
- * with Metobe beside them — is never spelled out: the sentence is about the person, not the AI, and not about a single
- * feature. Candidates while one is chosen; /lab/<id> shows each, / shows the first.
+ * with Metobe beside them — is never spelled out: the sentence is about the person, warmly, the way a colleague says
+ * it of someone they rely on. Chosen 2026-12-02 over «Всё, на что вы способны», «Вас хватает на всё» and others.
  */
-export const HERO_OPTIONS = [
-  { id: "a", label: "На что вы способны", title: "Всё, на что вы способны" },
-  { id: "b", label: "Хватает на всё", title: "Вас хватает на всё" },
-  { id: "c", label: "Всё получается", title: "С вами всё получается" },
-  { id: "d", label: "С которым вы лучше", title: "ИИ, с которым вы лучше" },
-  { id: "e", label: "Успеваете всё", title: "Вы успеваете всё" },
-  { id: "f", label: "Только лучше", title: "Вы, только лучше" },
-] as const;
-
-export type HeroOption = (typeof HERO_OPTIONS)[number];
-
-export const HERO = {
-  note: "Покажем Metobe на ваших задачах и откроем пробный доступ",
-} as const;
+export const HERO_TITLE = "С вами всё получается";
 
 /**
  * The live first screen: the product's own empty chat. Questions are in the first person — the person asking is the

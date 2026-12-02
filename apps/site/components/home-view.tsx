@@ -13,16 +13,14 @@ import { Roles } from "@/components/roles";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Spotlights } from "@/components/spotlights";
-import type { HeroOption } from "@/content/site";
 
-// The whole landing page around one of the first headings. While the heading is being chosen, / shows the first and
-// /lab/<id> shows each of them in the same page.
+// The whole landing page.
 
-export const HomeView = ({ option }: { option: HeroOption }) => (
+export const HomeView = () => (
   <>
     <SiteHeader />
     <main>
-      <LiveHero option={option} />
+      <LiveHero />
       <ModelsStrip />
       <Manifesto />
       <Features />

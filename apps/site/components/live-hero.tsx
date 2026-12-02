@@ -21,8 +21,8 @@ import { BrandMark } from "@/components/brand-mark";
 import { Scene } from "@/components/scenes";
 import { BlackHole } from "@/components/sky/black-hole";
 import { NightSky } from "@/components/sky/night-sky";
-import { LIVE, LIVE_TOASTS, SCENES } from "@/content/site";
-import type { HeroOption, SceneId } from "@/content/site";
+import { HERO_TITLE, LIVE, LIVE_TOASTS, SCENES } from "@/content/site";
+import type { SceneId } from "@/content/site";
 import { looksLikeEmail } from "@/lib/lead";
 import { nbsp } from "@/lib/typo";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
@@ -178,7 +178,7 @@ const Asked = ({ text }: { text: string }) => (
   </div>
 );
 
-export const LiveHero = ({ option }: { option: HeroOption }) => {
+export const LiveHero = () => {
   const [mode, setMode] = useState<"chat" | "idle">("idle");
   const [draft, setDraft] = useState("");
   const [asked, setAsked] = useState<{
@@ -270,7 +270,8 @@ export const LiveHero = ({ option }: { option: HeroOption }) => {
 
   const topic = asked?.topic;
   const current = SCENES.find((s) => s.id === topic);
-  const words = option.title.split(" ");
+  // A short word stays with the next one («С вами»), so the words that rise in one by one wrap as Russian type wants.
+  const words = nbsp(HERO_TITLE).split(" ");
 
   return (
     <section
