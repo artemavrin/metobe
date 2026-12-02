@@ -11,41 +11,17 @@ export const NAV = [
 export const CONTACT_EMAIL = "ai@kaminsoft.ru";
 
 /**
- * The first heading and the line under it. The idea behind the name — a person at their best, with Metobe beside
- * them — is never spelled out: it is in who the sentence is about (you, not the AI). Four candidates while one is
- * chosen; /lab/<id> shows each, / shows the first.
+ * The first heading, over the live composer. The idea behind the name — a person at their best, not only at work,
+ * with Metobe beside them — is never spelled out: the sentence is about the person, not the AI, and not about a single
+ * feature. Candidates while one is chosen; /lab/<id> shows each, / shows the first.
  */
 export const HERO_OPTIONS = [
-  {
-    id: "a",
-    label: "С которым вы лучше",
-    text: "Metobe — рабочее место для всей команды. Сильные модели, память о ваших делах и задачи по расписанию — в одном окне.",
-    title: "ИИ, с которым вы лучше",
-  },
-  {
-    id: "b",
-    label: "В лучшей форме",
-    text: "Metobe — ИИ-рабочее место для всей команды. Помнит ваши дела и договорённости, отвечает по живым данным и сам делает то, что повторяется.",
-    title: "Вы в лучшей форме",
-  },
-  {
-    id: "c",
-    label: "Успеваете всё",
-    text: "Сводки, отчёты, напоминания и рутину Metobe берёт на себя. Сильные модели и инструменты компании — в одном окне, для всей команды.",
-    title: "Вы успеваете всё",
-  },
-  {
-    id: "d",
-    label: "Вы, только лучше",
-    text: "ИИ-рабочее место для всей команды: сильные модели, память о делах и задачи, которые выполняются сами.",
-    title: "Вы, только лучше",
-  },
-  {
-    id: "e",
-    label: "Прямо, как Linear",
-    text: "Сильные модели, память о ваших делах и задачи по расписанию в одном окне. Чтобы каждый работал так, как умеет лучше всего.",
-    title: "ИИ-рабочее место для всей команды",
-  },
+  { id: "a", label: "На что вы способны", title: "Всё, на что вы способны" },
+  { id: "b", label: "Хватает на всё", title: "Вас хватает на всё" },
+  { id: "c", label: "Всё получается", title: "С вами всё получается" },
+  { id: "d", label: "С которым вы лучше", title: "ИИ, с которым вы лучше" },
+  { id: "e", label: "Успеваете всё", title: "Вы успеваете всё" },
+  { id: "f", label: "Только лучше", title: "Вы, только лучше" },
 ] as const;
 
 export type HeroOption = (typeof HERO_OPTIONS)[number];
