@@ -72,34 +72,52 @@ export const LIVE = {
   ],
 } as const;
 
-/** The black island over the screen: what Metobe is doing while nobody asks, and while it answers. */
-export const ISLAND = {
-  activities: [
+/**
+ * The far side of the black hole (components/sky/black-hole.tsx), word for word from the product
+ * (packages/i18n/messages/ru.json, chat.beyond): one of the lines about rest, a new one each time.
+ */
+export const BEYOND: {
+  back: string;
+  eyebrow: string;
+  rest: { head: [string, string]; lines: [string, string, string] }[];
+} = {
+  back: "Новый чат",
+  eyebrow: "За горизонтом событий",
+  rest: [
     {
-      detail: "Напомню в пятницу, 10:00",
-      kind: "memory",
-      title: "Договор для Ольги",
+      head: ["Всё успеть невозможно.", "И не нужно."],
+      lines: [
+        "Список дел не кончится никогда, а этот вечер — да.",
+        "Даже звёзды не спешат — они горят миллиарды лет.",
+        "Сделайте паузу. Всё важное дождётся вас.",
+      ],
     },
-    { detail: "12 новых за ночь", kind: "task", title: "Сводка заявок готова" },
     {
-      detail: "Москва — почти половина",
-      kind: "report",
-      title: "Продажи за ноябрь",
+      head: ["Даже Земле", "нужна ночь."],
+      lines: [
+        "Половину каждых суток планета проводит в темноте.",
+        "И каждое утро всё равно наступает вовремя.",
+        "Закройте ноутбук. Завтра будет новый рассвет.",
+      ],
     },
     {
-      detail: "В модель ушли метки",
-      kind: "guard",
-      title: "Телефон клиента скрыт",
+      head: ["Вселенная не спешит.", "Вам тоже можно."],
+      lines: [
+        "Ей 13,8 миллиарда лет, и она всё ещё в процессе.",
+        "Лучшее в ней складывалось медленно.",
+        "Отдохните — задачи никуда не улетят.",
+      ],
+    },
+    {
+      head: ["Звёзды горят веками,", "потому что не сгорают за день."],
+      lines: [
+        "Темп важнее рывка.",
+        "Выдохните, налейте чаю, посмотрите в окно.",
+        "Вернётесь — и всё пойдёт быстрее.",
+      ],
     },
   ],
-  busy: {
-    guard: { done: "4 метки вместо данных", work: "Прячу данные клиента" },
-    lead: { done: "Покажу на ваших данных", work: "Думаю" },
-    memory: { done: "2 дела на сегодня", work: "Смотрю память" },
-    report: { done: "Отчёт по 4 регионам", work: "Запрашиваю CRM" },
-    task: { done: "По будням в 9:00", work: "Создаю задачу" },
-  },
-} as const;
+};
 
 /** The toast that follows each answer, as the product would send it. */
 export const LIVE_TOASTS: Record<

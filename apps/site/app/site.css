@@ -196,66 +196,14 @@ html {
   }
 }
 
-/* ---------- the live first screen (components/live-hero.tsx, components/island.tsx) ----------
+/* ---------- the live first screen (components/live-hero.tsx) ----------
    After Emil Kowalski: clip-path for reveals, transitions (not keyframes) for anything a person can interrupt,
-   a strong ease-in-out for things that move on screen, 4px of blur to bridge what fades, and a spring — written as
-   linear() — for the one object that should feel alive. Exits are faster than entrances. */
+   a strong ease-in-out for things that move on screen, 4px of blur to bridge what fades. Exits are faster than
+   entrances. The sky behind it and the black hole are the product's own (components/sky). */
 
 :root {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  /* A spring with a 0.3 bounce, sampled: overshoots by 4.6% and settles. */
-  --spring: linear(
-    0,
-    0.02,
-    0.072,
-    0.146,
-    0.233,
-    0.327,
-    0.423,
-    0.517,
-    0.605,
-    0.685,
-    0.757,
-    0.82,
-    0.874,
-    0.919,
-    0.955,
-    0.984,
-    1.006,
-    1.023,
-    1.034,
-    1.041,
-    1.045,
-    1.046,
-    1.045,
-    1.043,
-    1.039,
-    1.035,
-    1.031,
-    1.027,
-    1.022,
-    1.018,
-    1.014,
-    1.011,
-    1.008,
-    1.006,
-    1.004,
-    1.002,
-    1.001,
-    1,
-    0.999,
-    0.998,
-    0.998,
-    0.998,
-    0.998,
-    0.998,
-    0.998,
-    0.998,
-    0.998,
-    0.999,
-    1
-  );
 }
 
 /* The heading arrives word by word out of a 4px blur (Linear's intro, Emil's numbers). */
@@ -396,76 +344,13 @@ html {
   animation: answer-in 360ms var(--ease-out) both;
 }
 
-/* ---------- the island ---------- */
-
-.island {
-  position: relative;
-  width: min(380px, 100%);
-  height: 56px;
-  margin-inline: auto;
-}
-.island-shape {
-  position: absolute;
-  inset: 0;
-  background: #0b0c10;
-  /* compact: a 172×36 pill in the middle; open: the whole 56px band */
-  clip-path: inset(10px calc(50% - 86px) round 999px);
-  transition: clip-path 640ms var(--spring);
-}
-.island[data-open="true"] .island-shape {
-  clip-path: inset(0 0 round 999px);
-}
-.island-face {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  transition:
-    opacity 220ms ease,
-    filter 220ms ease,
-    transform 320ms var(--ease-out);
-}
-.island-face[data-shown="false"] {
-  opacity: 0;
-  filter: blur(4px);
-  transform: scale(0.96);
-  pointer-events: none;
-}
-.island-face[data-shown="true"] {
-  transition-delay: 120ms;
-}
-@keyframes island-wave {
-  0%,
-  100% {
-    transform: scaleY(0.35);
-  }
-  50% {
-    transform: scaleY(1);
-  }
-}
-.island-wave {
-  animation: island-wave 1.1s ease-in-out infinite;
-  animation-delay: calc(var(--i, 0) * 140ms);
-  transform-origin: center;
-}
-/* The ink of a small chart draws itself when its activity opens. */
-.island-line {
-  stroke-dasharray: 60;
-  stroke-dashoffset: 60;
-  transition: stroke-dashoffset 900ms var(--ease-out) 250ms;
-}
-[data-shown="true"] .island-line {
-  stroke-dashoffset: 0;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .word-in,
   .answer-in {
     animation: none;
   }
   .live-window,
-  .live-composer,
-  .island-shape {
+  .live-composer {
     transition: none;
   }
   .live-window > *,
@@ -474,18 +359,9 @@ html {
   }
   .live-empty,
   .live-chips,
-  .live[data-mode="chat"] :is(.live-empty, .live-chips),
-  .island-face,
-  .island-face[data-shown="false"] {
+  .live[data-mode="chat"] :is(.live-empty, .live-chips) {
     filter: none;
     transform: none;
     transition: opacity 200ms ease;
-  }
-  .island-wave {
-    animation: none;
-  }
-  .island-line {
-    transition: none;
-    stroke-dashoffset: 0;
   }
 }

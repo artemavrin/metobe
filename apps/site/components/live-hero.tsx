@@ -18,19 +18,20 @@ import type { CSSProperties, FormEvent, ReactNode } from "react";
 
 import { AccessDialog } from "@/components/access-dialog";
 import { BrandMark } from "@/components/brand-mark";
-import { Island } from "@/components/island";
-import type { IslandBusy } from "@/components/island";
 import { Scene } from "@/components/scenes";
+import { BlackHole } from "@/components/sky/black-hole";
+import { NightSky } from "@/components/sky/night-sky";
 import { LIVE, LIVE_TOASTS, SCENES } from "@/content/site";
 import type { HeroOption, SceneId } from "@/content/site";
 import { looksLikeEmail } from "@/lib/lead";
 import { nbsp } from "@/lib/typo";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
 
 // The first screen is the product's own empty chat. The window of the app is there from the start, clipped down to
 // the composer; the page around it is the empty state — a heading and a few suggestions. Ask anything (or press Enter
 // on the question the composer is typing by itself) and the clip opens to the whole window while the composer drops
-// to the foot of the chat: the page turns into the product around the visitor's own words. The answer plays, the
-// island over the stage shows the work, a toast confirms what was done. A question the scenes do not cover is
+// to the foot of the chat: the page turns into the product around the visitor's own words. The answer plays and a
+// toast confirms what was done. Behind the empty chat is the product's own night sky, and its black hole. A question the scenes do not cover is
 // answered with the request for access, inside the chat. Geometry and motion live in site.css (.live-*).
 
 type Topic = SceneId | "lead";
@@ -188,6 +189,8 @@ export const LiveHero = ({ option }: { option: HeroOption }) => {
   const [answerOn, setAnswerOn] = useState(false);
   const [access, setAccess] = useState<string>();
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const composer = useRef<HTMLFormElement>(null);
+  const reduce = useReducedMotion();
   const ghost = useGhost(LIVE.ghost, mode === "idle" && draft === "");
 
   const clear = () => {
@@ -267,17 +270,27 @@ export const LiveHero = ({ option }: { option: HeroOption }) => {
 
   const topic = asked?.topic;
   const current = SCENES.find((s) => s.id === topic);
-  const busy: { key: number; kind: IslandBusy } | undefined = asked
-    ? { key: asked.key, kind: asked.topic }
-    : undefined;
   const words = option.title.split(" ");
 
   return (
-    <section className="pt-24 pb-10 sm:pt-28 lg:pb-16" id="top">
-      <div className="mx-auto max-w-6xl px-5 sm:px-8">
-        <Island busy={busy} />
+    <section
+      className="relative isolate overflow-hidden pt-24 pb-10 sm:pt-28 lg:pb-16"
+      id="top"
+    >
+      {/* The product's own sky behind a new chat: stars now and then fall onto the composer and bounce off it. It
+          goes with the empty chat; so does the black hole — hold the pointer down on an empty spot. */}
+      <div
+        className={cn(
+          "pointer-events-none absolute inset-0 -z-10 transition-opacity ease-out",
+          chat ? "opacity-0 duration-200" : "opacity-100 delay-300 duration-500"
+        )}
+      >
+        <NightSky composer={composer} />
+      </div>
+      {!(chat || reduce) && <BlackHole />}
 
-        <div className="live mt-5" data-mode={mode}>
+      <div className="mx-auto max-w-6xl px-5 sm:px-8">
+        <div className="live" data-mode={mode}>
           <div aria-hidden className="live-shadow" />
 
           {/* The app, clipped to the composer until the first question */}
@@ -408,6 +421,7 @@ export const LiveHero = ({ option }: { option: HeroOption }) => {
           <form
             className="live-composer bg-background flex items-center gap-2 rounded-2xl border py-2 pr-2 pl-4"
             onSubmit={onSubmit}
+            ref={composer}
           >
             <label className="sr-only" htmlFor="live-ask">
               {LIVE.composer}
