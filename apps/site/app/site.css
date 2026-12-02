@@ -195,3 +195,297 @@ html {
     animation: none;
   }
 }
+
+/* ---------- the live first screen (components/live-hero.tsx, components/island.tsx) ----------
+   After Emil Kowalski: clip-path for reveals, transitions (not keyframes) for anything a person can interrupt,
+   a strong ease-in-out for things that move on screen, 4px of blur to bridge what fades, and a spring — written as
+   linear() — for the one object that should feel alive. Exits are faster than entrances. */
+
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  /* A spring with a 0.3 bounce, sampled: overshoots by 4.6% and settles. */
+  --spring: linear(
+    0,
+    0.02,
+    0.072,
+    0.146,
+    0.233,
+    0.327,
+    0.423,
+    0.517,
+    0.605,
+    0.685,
+    0.757,
+    0.82,
+    0.874,
+    0.919,
+    0.955,
+    0.984,
+    1.006,
+    1.023,
+    1.034,
+    1.041,
+    1.045,
+    1.046,
+    1.045,
+    1.043,
+    1.039,
+    1.035,
+    1.031,
+    1.027,
+    1.022,
+    1.018,
+    1.014,
+    1.011,
+    1.008,
+    1.006,
+    1.004,
+    1.002,
+    1.001,
+    1,
+    0.999,
+    0.998,
+    0.998,
+    0.998,
+    0.998,
+    0.998,
+    0.998,
+    0.998,
+    0.998,
+    0.999,
+    1
+  );
+}
+
+/* The heading arrives word by word out of a 4px blur (Linear's intro, Emil's numbers). */
+@keyframes word-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(8px);
+  }
+}
+.word-in {
+  display: inline-block;
+  animation: word-in 700ms var(--ease-out) both;
+  animation-delay: calc(140ms + var(--i, 0) * 70ms);
+}
+
+/* The stage. Its geometry lives in variables, so the window, its clip and the composer agree at every width:
+   --h the stage, --ci the composer's top while the page waits, --ch its height, --cw its width, --sb the sidebar. */
+.live {
+  --h: 560px;
+  --ci: 300px;
+  --ch: 60px;
+  --cw: calc(100% - 24px);
+  --sb: 0px;
+  position: relative;
+  height: var(--h);
+}
+@media (min-width: 768px) {
+  .live {
+    --h: 600px;
+    --ci: 310px;
+    --cw: 600px;
+  }
+}
+@media (min-width: 1024px) {
+  .live {
+    --cw: 640px;
+    --sb: 13.5rem;
+  }
+}
+
+/* The app is there all along, clipped to the composer. Asking opens the clip to the whole window. */
+.live-window {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(
+    var(--ci) calc(50% - var(--cw) / 2) calc(var(--h) - var(--ci) - var(--ch))
+      calc(50% - var(--cw) / 2) round 16px
+  );
+  transition: clip-path 900ms var(--ease-in-out);
+}
+.live[data-mode="chat"] .live-window {
+  clip-path: inset(0 0 0 0 round 16px);
+}
+/* What is inside the window fades in behind the opening clip, so a half-open window never shows cut-off lines. */
+.live-window > * {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.live[data-mode="chat"] .live-window > * {
+  opacity: 1;
+  transition: opacity 500ms ease 260ms;
+}
+/* The window's shadow, outside the clip: it settles in once the window has opened, and leaves at once. */
+.live-shadow {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  box-shadow:
+    0 30px 80px -30px rgb(15 23 42 / 0.28),
+    0 2px 6px -2px rgb(15 23 42 / 0.08);
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.live[data-mode="chat"] .live-shadow {
+  opacity: 1;
+  transition: opacity 600ms ease 500ms;
+}
+
+/* The composer drops from the middle of the page to the foot of the chat, as a chat does after the first message. */
+.live-composer {
+  position: absolute;
+  top: var(--ci);
+  left: 50%;
+  width: var(--cw);
+  height: var(--ch);
+  transform: translateX(-50%);
+  transition:
+    transform 900ms var(--ease-in-out),
+    box-shadow 600ms ease;
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.05),
+    0 18px 40px -18px rgb(15 23 42 / 0.25);
+}
+.live[data-mode="chat"] .live-composer {
+  transform: translate(
+    calc(-50% + var(--sb) / 2),
+    calc(var(--h) - var(--ci) - var(--ch) - 12px)
+  );
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
+}
+
+/* What the page says while it waits, and the suggestions under the composer: they leave fast, blurred. */
+.live-empty,
+.live-chips {
+  position: absolute;
+  inset-inline: 0;
+  transition:
+    opacity 400ms ease 450ms,
+    filter 400ms ease 450ms,
+    transform 500ms var(--ease-out) 450ms;
+}
+.live-empty {
+  top: 0;
+  height: var(--ci);
+}
+.live-chips {
+  top: calc(var(--ci) + var(--ch) + 16px);
+}
+.live[data-mode="chat"] :is(.live-empty, .live-chips) {
+  opacity: 0;
+  filter: blur(4px);
+  transform: translateY(-8px);
+  pointer-events: none;
+  transition-duration: 220ms;
+  transition-delay: 0ms;
+}
+
+/* A new answer replaces the last one through a short blur, so the two never read as two objects. */
+@keyframes answer-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(6px);
+  }
+}
+.answer-in {
+  animation: answer-in 360ms var(--ease-out) both;
+}
+
+/* ---------- the island ---------- */
+
+.island {
+  position: relative;
+  width: min(380px, 100%);
+  height: 56px;
+  margin-inline: auto;
+}
+.island-shape {
+  position: absolute;
+  inset: 0;
+  background: #0b0c10;
+  /* compact: a 172×36 pill in the middle; open: the whole 56px band */
+  clip-path: inset(10px calc(50% - 86px) round 999px);
+  transition: clip-path 640ms var(--spring);
+}
+.island[data-open="true"] .island-shape {
+  clip-path: inset(0 0 round 999px);
+}
+.island-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  transition:
+    opacity 220ms ease,
+    filter 220ms ease,
+    transform 320ms var(--ease-out);
+}
+.island-face[data-shown="false"] {
+  opacity: 0;
+  filter: blur(4px);
+  transform: scale(0.96);
+  pointer-events: none;
+}
+.island-face[data-shown="true"] {
+  transition-delay: 120ms;
+}
+@keyframes island-wave {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.island-wave {
+  animation: island-wave 1.1s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 140ms);
+  transform-origin: center;
+}
+/* The ink of a small chart draws itself when its activity opens. */
+.island-line {
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  transition: stroke-dashoffset 900ms var(--ease-out) 250ms;
+}
+[data-shown="true"] .island-line {
+  stroke-dashoffset: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .word-in,
+  .answer-in {
+    animation: none;
+  }
+  .live-window,
+  .live-composer,
+  .island-shape {
+    transition: none;
+  }
+  .live-window > *,
+  .live[data-mode="chat"] .live-window > * {
+    transition: opacity 200ms ease;
+  }
+  .live-empty,
+  .live-chips,
+  .live[data-mode="chat"] :is(.live-empty, .live-chips),
+  .island-face,
+  .island-face[data-shown="false"] {
+    filter: none;
+    transform: none;
+    transition: opacity 200ms ease;
+  }
+  .island-wave {
+    animation: none;
+  }
+  .island-line {
+    transition: none;
+    stroke-dashoffset: 0;
+  }
+}

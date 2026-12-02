@@ -92,11 +92,13 @@ const REGIONS = [
 const MAX = 18.4;
 const fmt = new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 1 });
 
-const ReportScene = () => (
+const ReportScene = ({ ask }: { ask: boolean }) => (
   <>
-    <Stage delay={0}>
-      <UserSays>Как шли продажи по регионам в ноябре?</UserSays>
-    </Stage>
+    {ask && (
+      <Stage delay={0}>
+        <UserSays>Как шли продажи по регионам в ноябре?</UserSays>
+      </Stage>
+    )}
     <Stage delay={650}>
       <ModelSays>
         <Step done={900}>Запросил данные в CRM · 4 региона</Step>
@@ -150,13 +152,15 @@ const ReportScene = () => (
 
 /* 2 · A task that runs by itself */
 
-const TaskScene = () => (
+const TaskScene = ({ ask }: { ask: boolean }) => (
   <>
-    <Stage delay={0}>
-      <UserSays>
-        Каждый будний день в 9:00 присылай сводку новых заявок
-      </UserSays>
-    </Stage>
+    {ask && (
+      <Stage delay={0}>
+        <UserSays>
+          Каждый будний день в 9:00 присылай сводку новых заявок
+        </UserSays>
+      </Stage>
+    )}
     <Stage delay={650}>
       <ModelSays>
         <p>
@@ -384,13 +388,17 @@ const GuardScene = () => {
   );
 };
 
-export const Scene = ({ id }: { id: SceneId }) => {
+/**
+ * One scene. `ask={false}` leaves out the question the report and the task open with, for a page that shows the
+ * visitor's own words instead; the memory scene opens with the model, and the guard scene's message is its subject.
+ */
+export const Scene = ({ id, ask = true }: { id: SceneId; ask?: boolean }) => {
   switch (id) {
     case "report": {
-      return <ReportScene />;
+      return <ReportScene ask={ask} />;
     }
     case "task": {
-      return <TaskScene />;
+      return <TaskScene ask={ask} />;
     }
     case "memory": {
       return <MemoryScene />;

@@ -1,9 +1,11 @@
+import { Toaster } from "@metobe/ui/components/sonner";
+
 import { AdminBlock } from "@/components/admin-block";
 import { DataControl } from "@/components/data-control";
 import { Faq } from "@/components/faq";
 import { Features } from "@/components/features";
 import { FinalCta } from "@/components/final-cta";
-import { Hero } from "@/components/hero";
+import { LiveHero } from "@/components/live-hero";
 import { Manifesto } from "@/components/manifesto";
 import { ModelsStrip } from "@/components/models-strip";
 import { Plans } from "@/components/plans";
@@ -20,7 +22,7 @@ export const HomeView = ({ option }: { option: HeroOption }) => (
   <>
     <SiteHeader />
     <main>
-      <Hero option={option} />
+      <LiveHero option={option} />
       <ModelsStrip />
       <Manifesto />
       <Features />
@@ -33,5 +35,6 @@ export const HomeView = ({ option }: { option: HeroOption }) => (
     </main>
     <SiteFooter />
     <Spotlights />
+    <Toaster position="bottom-right" />
   </>
 );

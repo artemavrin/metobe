@@ -54,6 +54,100 @@ export const HERO = {
   note: "Покажем Metobe на ваших задачах и откроем пробный доступ",
 } as const;
 
+/**
+ * The live first screen: the product's own empty chat. Questions are in the first person — the person asking is the
+ * one who gets better at their work, which is the whole idea, never said aloud.
+ */
+export const LIVE = {
+  composer: "Спросите Metobe",
+  composerChat: "Спросите ещё что-нибудь",
+  /** What the composer types by itself while it waits; Enter asks the one on show. */
+  ghost: [
+    "Как шли продажи по регионам в ноябре?",
+    "Что я обещал на этой неделе?",
+    "Каждое утро присылай сводку новых заявок",
+    "Подготовь меня к встрече с «Вектором»",
+  ],
+  lead: "Это лучше показать на ваших данных. Оставьте рабочую почту — откроем пробный доступ для команды.",
+  newChat: "Новый чат",
+  note: "Это интерфейс Metobe. Данные в примерах выдуманные.",
+  sub: "Metobe — ИИ-рабочее место для всей команды. Попробуйте прямо здесь.",
+  suggestions: [
+    {
+      chip: "Продажи за ноябрь",
+      scene: "report",
+      text: "Как шли продажи по регионам в ноябре?",
+    },
+    {
+      chip: "Что я обещал",
+      scene: "memory",
+      text: "Что я обещал на этой неделе?",
+    },
+    {
+      chip: "Сводка каждое утро",
+      scene: "task",
+      text: "Каждый будний день в 9:00 присылай сводку новых заявок",
+    },
+    {
+      chip: "Письмо по счёту",
+      scene: "guard",
+      text: "Напиши Ивану Петрову про счёт №4471",
+    },
+  ],
+} as const;
+
+/** The black island over the screen: what Metobe is doing while nobody asks, and while it answers. */
+export const ISLAND = {
+  activities: [
+    {
+      detail: "Напомню в пятницу, 10:00",
+      kind: "memory",
+      title: "Договор для Ольги",
+    },
+    { detail: "12 новых за ночь", kind: "task", title: "Сводка заявок готова" },
+    {
+      detail: "Москва — почти половина",
+      kind: "report",
+      title: "Продажи за ноябрь",
+    },
+    {
+      detail: "В модель ушли метки",
+      kind: "guard",
+      title: "Телефон клиента скрыт",
+    },
+  ],
+  busy: {
+    guard: { done: "4 метки вместо данных", work: "Прячу данные клиента" },
+    lead: { done: "Покажу на ваших данных", work: "Думаю" },
+    memory: { done: "2 дела на сегодня", work: "Смотрю память" },
+    report: { done: "Отчёт по 4 регионам", work: "Запрашиваю CRM" },
+    task: { done: "По будням в 9:00", work: "Создаю задачу" },
+  },
+} as const;
+
+/** The toast that follows each answer, as the product would send it. */
+export const LIVE_TOASTS: Record<
+  SceneId,
+  { description: string; title: string }
+> = {
+  guard: {
+    description: "Телефон и почта клиента не ушли в модель",
+    title: "Письмо готово к отправке",
+  },
+  memory: {
+    description: "Договор для Ольги Смирновой",
+    title: "Напомню в пятницу в 10:00",
+  },
+  report: {
+    description: "Обновлять можно по расписанию",
+    title: "Отчёт сохранён",
+  },
+  task: {
+    description: "Итог придёт на почту",
+    title: "Задача создана · будни, 9:00",
+  },
+};
+
 export const HERO_FACTS = [
   "Облако в России или ваш сервер",
   "Модели на ваш выбор",
