@@ -196,9 +196,10 @@ const failedWidget = (b: AnswerBlock) =>
   b.part.state === "output-error";
 
 /**
- * A widget the server could not build is dropped when the model built the same kind again after it and that one
- * stands: the user sees the chart, not the failed attempt before it (the model has read why it failed). A widget that
- * failed and was not built again stays, with its reason.
+ * A widget the server could not build is dropped when the answer went on after it: the model built the same kind again
+ * and that one stands, or it said its answer in words (a table written as text after three failed ones). The user sees
+ * the answer, not the failed attempts before it (the model has read why they failed). A widget that failed with nothing
+ * after it stays, with its reason.
  */
 const withoutRetried = (blocks: AnswerBlock[]) =>
   blocks.filter(
@@ -207,7 +208,11 @@ const withoutRetried = (blocks: AnswerBlock[]) =>
         failedWidget(b) &&
         blocks
           .slice(i + 1)
-          .some((later) => later.kind === b.kind && !failedWidget(later))
+          .some(
+            (later) =>
+              later.kind === "text" ||
+              (later.kind === b.kind && !failedWidget(later))
+          )
       )
   );
 

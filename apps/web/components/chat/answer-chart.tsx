@@ -1,5 +1,6 @@
 "use client";
 
+import type { ModelLabel } from "@metobe/contracts/chat";
 import { Button } from "@metobe/ui/components/button";
 import { Skeleton } from "@metobe/ui/components/skeleton";
 import { Table2, ChartColumn } from "lucide-react";
@@ -18,6 +19,7 @@ import {
 import type { ChartPart } from "@/lib/answer-work";
 import { chartView, pieSlices } from "@/lib/chart-data";
 import type { ChartView } from "@/lib/chart-data";
+import { hideChart } from "@/lib/widget-lens";
 
 // A chart the model builds in its answer (evilcharts on ECharts): its frame first, then the points landing as the
 // model writes them — the chart grows. The chart's own code is loaded when the first chart appears, not with the
@@ -96,9 +98,16 @@ const ChartData = ({ view, fmt }: { view: ChartView; fmt: Format }) => (
 /** A chart's kinds whose numbers already stand beside it (a ring's list), so they need no table. */
 const listed = (kind: ChartView["kind"]) => kind === "pie" || kind === "radial";
 
-export const AnswerChart = ({ part }: { part: ChartPart }) => {
+export const AnswerChart = ({
+  part,
+  labels,
+}: {
+  part: ChartPart;
+  /** While the shield is on: the record's labels, so the chart reads as the model had its values. */
+  labels?: ModelLabel[];
+}) => {
   const t = useTranslations("chat.chart");
-  const view = chartView(part);
+  const view = labels ? hideChart(chartView(part), labels) : chartView(part);
   const fmt = useChartFormat(view);
   const [table, setTable] = useState(false);
   // Fixed at the first render: a chart that begins streaming never plays its reveal, one that begins whole does.

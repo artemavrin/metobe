@@ -20,6 +20,30 @@ describe("a tool result read as a table", () => {
     expect(table?.rows[0]).toEqual(["Товар 0", "2026-01-01T10:00:00", 100]);
   });
 
+  it("reads the 1C query in its compact form: a JSON line, then rows by tabs", () => {
+    const text = [
+      JSON.stringify({
+        refs: { "Справочник.Контрагенты": { "#1": "a1", "#2": "b2" } },
+        rowCount: 3,
+        types: ["СправочникСсылка.Контрагенты | Null", "Null | Число"],
+      }),
+      "Контрагент\tСумма",
+      "Ромашка#1\t6384125.7",
+      "Лютик#2\t2875300",
+      "Василёк #7\t",
+    ].join("\n");
+    const table = tableOf({ content: [{ text, type: "text" }] });
+    expect(table?.columns).toEqual([
+      { kind: "text", name: "Контрагент" },
+      { kind: "number", name: "Сумма" },
+    ]);
+    expect(table?.rows).toEqual([
+      ["Ромашка", 6_384_125.7],
+      ["Лютик", 2_875_300],
+      ["Василёк #7", null],
+    ]);
+  });
+
   it("reads rows written as objects by the column names", () => {
     expect(tableOf(salesQuery(3, "objects"))?.rows).toEqual(
       tableOf(salesQuery(3))?.rows

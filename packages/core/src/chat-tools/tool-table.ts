@@ -32,10 +32,72 @@ const parse = (text: string): Json => {
   }
 };
 
+const NUMBER = /^-?\d+(?:\.\d+)?$/u;
+const REF_MARK = /#\d+$/u;
+
+/** The marks a 1C result's `refs` gives its references (`#1`, `#2`…), whatever object they belong to. */
+const refMarks = (refs: Json) => {
+  const marks = new Set<string>();
+  if (isObject(refs)) {
+    for (const byObject of Object.values(refs)) {
+      if (isObject(byObject)) {
+        for (const mark of Object.keys(byObject)) {
+          marks.add(mark);
+        }
+      }
+    }
+  }
+  return marks;
+};
+
+/**
+ * A 1C query result in its compact form: a JSON line (the column `types`, `rowCount`, the `refs` of its references)
+ * and then the rows separated by tabs under a line of column names. Read as `{ columns, rows }` with that JSON's
+ * fields: a number column gives numbers, and a reference is written as the user knows it, without its `#n` mark.
+ * Null for any other text.
+ */
+const tabbedOf = (text: string): Json => {
+  const lines = text.split("\n");
+  const [first, header, ...body] = lines;
+  if (!(first && header?.includes("\t"))) {
+    return null;
+  }
+  const head = parse(first);
+  if (!isObject(head)) {
+    return null;
+  }
+  const columns = header.split("\t");
+  const types = Array.isArray(head.types) ? head.types : [];
+  const marks = refMarks(head.refs);
+  const rows = body
+    .filter((line) => line.length > 0)
+    .map((line) =>
+      line.split("\t").map((value, i) => {
+        if (value === "") {
+          return null;
+        }
+        const type = types[i];
+        if (
+          typeof type === "string" &&
+          type.includes("Число") &&
+          NUMBER.test(value)
+        ) {
+          return Number(value);
+        }
+        const mark = REF_MARK.exec(value)?.[0];
+        return mark && marks.has(mark) ? value.slice(0, -mark.length) : value;
+      })
+    );
+  return { ...head, columns, rows };
+};
+
+/** A text's JSON: the whole text, or a 1C result's compact form (`tabbedOf`). */
+const parseText = (text: string): Json => parse(text) ?? tabbedOf(text);
+
 /** The JSON a result says: its `structuredContent`, else its first text that parses, else the value itself. */
 const jsonOf = (output: Json): Json => {
   if (typeof output === "string") {
-    return parse(output);
+    return parseText(output);
   }
   if (!isObject(output)) {
     return output;
@@ -56,7 +118,7 @@ const jsonOf = (output: Json): Json => {
         part.type === "text" &&
         typeof part.text === "string"
       ) {
-        const found = parse(part.text);
+        const found = parseText(part.text);
         if (typeof found === "object" && found !== null) {
           return found;
         }

@@ -450,6 +450,7 @@
       "steps": "{count, plural, one {# step} other {# steps}}",
       "more": "{count, plural, one {# more step} other {# more steps}}",
       "thought": "Thought",
+      "masking": "Hiding personal data…",
       "note": "Note",
       "sec": "s"
     },

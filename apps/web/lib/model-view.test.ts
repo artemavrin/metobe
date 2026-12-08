@@ -5,6 +5,9 @@ import {
   LABEL_TAG,
   answerTexts,
   countHidden,
+  hideText,
+  hideValues,
+  shownKeys,
   inputText,
   labelKey,
   rehypeLabels,
@@ -76,6 +79,33 @@ describe("labels in what the model saw", () => {
   it("keys a person by id and anything else by itself", () => {
     expect(labelKey("персону_Мужчину_14E4AA")).toBe("person:14e4aa");
     expect(labelKey("[[EMAIL_e1f2a3]]")).toBe("[[EMAIL_e1f2a3]]");
+  });
+});
+
+describe("a value the model had as a label", () => {
+  it("stands as its label in a widget's cell, the longest value first", () => {
+    expect(hideValues("Ольга Смирнова.", labels)).toEqual([
+      {
+        key: "person:7f3a01",
+        label: "Персона_Женщина_7f3a01",
+        value: "Ольга Смирнова",
+      },
+      ".",
+    ]);
+    expect(hideValues("Сотрудники ЦО", labels)).toEqual(["Сотрудники ЦО"]);
+  });
+
+  it("is a whole word only: a value glued into a longer one stays", () => {
+    const words: ModelLabel[] = [
+      { label: "[[PERSON_55eff3]]", type: "PERSON", value: "Сумма" },
+    ];
+    expect(hideText("СуммаПродажи и Сумма, ₽", words)).toBe(
+      "СуммаПродажи и [[PERSON_55eff3]], ₽"
+    );
+    expect([...shownKeys(["СуммаПродажи"], words)]).toEqual([]);
+    expect([...shownKeys(["Ольга Смирнова"], labels)]).toEqual([
+      "person:7f3a01",
+    ]);
   });
 });
 

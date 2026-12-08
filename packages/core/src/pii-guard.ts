@@ -53,6 +53,8 @@ export interface GuardOptions {
   /** Guard session: one per conversation, so a person keeps one label (`3-128 of A-Za-z0-9_-`). */
   session: string;
   fetch?: typeof globalThis.fetch;
+  /** Called before a prompt goes to the guard: the chat shows the wait as a step. */
+  onMasking?: () => void;
   /** Called with every masked prompt (the step's request as the model saw it). */
   onMasked?: (call: MaskedCall) => void;
   /** Called with every answer as the model wrote it, before restoring. */
@@ -61,6 +63,8 @@ export interface GuardOptions {
   keep?: readonly string[];
   /** Types that stop the request: it is not sent at all. */
   block?: readonly string[];
+  /** Values that are no personal data here (data sources' titles): sent as they are. */
+  allow?: readonly string[];
 }
 
 /** The guard did not answer: the call is not made (fail closed). */
@@ -374,6 +378,7 @@ const client = (options: GuardOptions) => {
         ...(dry ? { dry } : {}),
         ...(options.keep?.length ? { keep: options.keep } : {}),
         ...(options.block?.length ? { block: options.block } : {}),
+        ...(options.allow?.length ? { allow: options.allow } : {}),
       }),
     restore: async (items: RestoreItem[]) => {
       const answer = await post<{ items: { text: string; held?: string }[] }>(
@@ -487,6 +492,7 @@ export const maskingMiddleware = (
   return {
     transformParams: async ({ params }) => {
       const { messages, writers } = toChat(params.prompt);
+      options.onMasking?.();
       const result = await guard.mask(messages);
       const masked = result.body.messages;
       // The guard puts its note (system messages) in front of the conversation.

@@ -1,5 +1,6 @@
 import "server-only";
 import type { ModelLabel } from "@metobe/contracts/chat";
+import { catalogItems } from "@metobe/db/schema/catalog";
 import { sources } from "@metobe/db/schema/models";
 import type { Source } from "@metobe/db/schema/models";
 import { wrapLanguageModel } from "ai";
@@ -82,9 +83,22 @@ export interface ModelUse {
   session?: string;
   /** Where the call comes from: the admin turns protection on or off per place (З6); a service call by default. */
   place?: PrivacyPlace;
+  /** Before each call goes to the guard: the chat shows the wait. */
+  onMasking?: () => void;
   onMasked?: (call: MaskedCall) => void;
   onAnswer?: (answer: ModelAnswer) => void;
 }
+
+/**
+ * Titles of the data sources (the catalog): the model takes "@Ромашка" for a person, but a source's
+ * name is no personal data, so the guard sends it as it is.
+ */
+const sourceTitles = async (): Promise<string[]> => {
+  const rows = await getDb()
+    .db.select({ title: catalogItems.title })
+    .from(catalogItems);
+  return [...new Set(rows.map((r) => r.title.trim()).filter(Boolean))];
+};
 
 /** Why a call goes as it is, or the guard it goes through. */
 type GuardDecision =
@@ -108,8 +122,10 @@ const decideGuard = async (
   return {
     guard: {
       ...policyFor(settings),
+      allow: await sourceTitles(),
       onAnswer: use.onAnswer,
       onMasked: use.onMasked,
+      onMasking: use.onMasking,
       session: use.session ?? `call-${crypto.randomUUID()}`,
       token: getEnv().PII_GUARD_TOKEN,
       url,
@@ -203,6 +219,7 @@ export const sandboxMask = async (text: string): Promise<SandboxResult> => {
   try {
     // Blocked types are masked too, so the person sees what in the text stops the request.
     const masked = await previewMask(text, {
+      allow: await sourceTitles(),
       keep,
       session: `sandbox-${crypto.randomUUID()}`,
       token: getEnv().PII_GUARD_TOKEN,

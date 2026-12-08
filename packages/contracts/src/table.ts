@@ -81,6 +81,12 @@ export const tableInputSchema = z.object({
           .describe(
             "Only for a number column: what the group rows (with groupBy) and the total row at the foot of the table show there — sum for amounts and counts, avg for prices and rates, min, max. Leave it out where a total means nothing; with no summary anywhere there is no total row."
           ),
+        share: z
+          .boolean()
+          .optional()
+          .describe(
+            "Only for a number column with `from`: show each row's share of the field's total over the whole result, in percent (the server computes it; label the column as a share, «Доля, %»). The field is the amount the share is of, the same one another column may show as it is."
+          ),
         heat: z
           .enum(tableHeats)
           .optional()

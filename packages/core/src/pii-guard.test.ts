@@ -173,6 +173,22 @@ describe("previewMask", () => {
     expect(preview.text).toBe("Позвони Персоне_Женщине_ab12cd");
     expect(guard.requests[0]?.body).toMatchObject({ dry: true });
   });
+
+  it("sends the values that go as they are, and no empty list", async () => {
+    const guard = fakeGuard();
+    const options = {
+      fetch: guard.fetch,
+      session: "chat-8",
+      url: "http://guard",
+    };
+    await previewMask("@Ромашка покажи продажи", {
+      ...options,
+      allow: ["Ромашка"],
+    });
+    await previewMask("@Ромашка покажи продажи", { ...options, allow: [] });
+    expect(guard.requests[0]?.body).toMatchObject({ allow: ["Ромашка"] });
+    expect(guard.requests[1]?.body).not.toHaveProperty("allow");
+  });
 });
 
 describe("toChat", () => {
@@ -269,6 +285,37 @@ describe("maskingMiddleware", () => {
     expect(sentToModel(model)).toContain(NOTE);
     expect(result.text).toBe("Письмо отправлено Смирновой Ольге Петровне.");
     expect(seen).toHaveLength(1);
+  });
+
+  it("says it masks before the guard is asked, then what it masked", async () => {
+    const guard = fakeGuard();
+    const model = new MockLanguageModelV4({
+      doGenerate: {
+        content: [{ text: "Готово.", type: "text" }],
+        finishReason: stop,
+        usage,
+        warnings: [],
+      },
+    });
+    const events: string[] = [];
+    const fetch: typeof globalThis.fetch = (input, init) => {
+      events.push("guard");
+      return guard.fetch(input, init);
+    };
+    await generateText({
+      model: wrapLanguageModel({
+        middleware: maskingMiddleware({
+          fetch,
+          onMasked: () => events.push("masked"),
+          onMasking: () => events.push("masking"),
+          session: "chat-9",
+          url: "http://guard",
+        }),
+        model,
+      }),
+      prompt: "Напиши Ольге Петровне",
+    });
+    expect(events.slice(0, 3)).toEqual(["masking", "guard", "masked"]);
   });
 
   it("restores a label split across stream deltas and gives the tool real values", async () => {

@@ -6,7 +6,7 @@ import {
   chatTitleFrom,
   userMessageSchema,
 } from "@metobe/contracts/chat";
-import type { ChatMessage } from "@metobe/contracts/chat";
+import type { ChatMessage, WorkPhase } from "@metobe/contracts/chat";
 import type { ModelLabel } from "@metobe/core/chat";
 import type { ChatServer } from "@metobe/core/mcp";
 import { Button } from "@metobe/ui/components/button";
@@ -76,6 +76,7 @@ import {
 } from "@/components/chat/use-chat-memory";
 import { Welcome } from "@/components/chat/welcome";
 import type { WelcomeData } from "@/components/chat/welcome";
+import { WorkPhaseProvider } from "@/components/chat/work-phase";
 import {
   TaskChatContext,
   useTaskChat,
@@ -509,6 +510,8 @@ export const ChatView = ({
   const naming = useRef(false);
   // How far this browser's clock is ahead of the server's: the ribbon counts a running step by the server's clock.
   const [clockOffset, setClockOffset] = useState(0);
+  // What the answer being written waits for between steps: the activity shows it as its last line.
+  const [phase, setPhase] = useState<WorkPhase>("model");
   const [draining, setDraining] = useState(false);
   const [deferred, setDeferred] = useState<DeferredMessage[]>([]);
   const deferredRef = useRef<DeferredMessage[]>([]);
@@ -633,6 +636,9 @@ export const ChatView = ({
         touch({ id, naming: true });
       } else if (part.type === "data-clock") {
         setClockOffset(Date.now() - part.data);
+        setPhase("model");
+      } else if (part.type === "data-phase") {
+        setPhase(part.data);
       } else if (part.type === "data-title") {
         titled.current = part.data;
         naming.current = false;
@@ -978,54 +984,56 @@ export const ChatView = ({
         */}
                 <div className="relative min-h-0 flex-1">
                   <ServerClockProvider value={clockOffset}>
-                    <MessageScrollerProvider
-                      autoScroll
-                      defaultScrollPosition="last-anchor"
-                    >
-                      <MessageScroller>
-                        <MessageScrollerViewport aria-label={t("thread")}>
-                          <MessageScrollerContent
-                            className={cn(
-                              "mx-auto w-full max-w-4xl px-4 text-sm md:px-6",
-                              !empty && "py-6"
-                            )}
-                          >
-                            {rows.map((row) => (
-                              <MessageScrollerItem
-                                key={row.key}
-                                messageId={row.key}
-                                scrollAnchor={row.role === "user"}
-                              >
-                                <ThreadRowView
-                                  mark={markOf(row)}
-                                  render={rowOf}
-                                  row={row}
-                                  sig={sig}
-                                />
-                              </MessageScrollerItem>
-                            ))}
-                            {/* «Сжать чат» (D37): offered under a heavy answer, or asked for from the menu */}
-                            <CompactSlot compaction={compaction} />
-                            {error &&
-                              !busy &&
-                              chatProblem(error) !== "updating" && (
-                                <MessageScrollerItem messageId="error">
-                                  <ChatError error={error} onRetry={retry} />
-                                </MessageScrollerItem>
+                    <WorkPhaseProvider value={phase}>
+                      <MessageScrollerProvider
+                        autoScroll
+                        defaultScrollPosition="last-anchor"
+                      >
+                        <MessageScroller>
+                          <MessageScrollerViewport aria-label={t("thread")}>
+                            <MessageScrollerContent
+                              className={cn(
+                                "mx-auto w-full max-w-4xl px-4 text-sm md:px-6",
+                                !empty && "py-6"
                               )}
-                          </MessageScrollerContent>
-                        </MessageScrollerViewport>
-                        <MessageScrollerButton>
-                          <ArrowDown />
-                          <span className="sr-only">{t("toLatest")}</span>
-                        </MessageScrollerButton>
-                      </MessageScroller>
-                      {/* max-w-4xl: the column of the thread below */}
-                      <ThreadMap column={896} items={threadMapItems(rows)} />
-                      <SeatQuestion
-                        rowKey={resume ? lastQuestionKey(rows) : undefined}
-                      />
-                    </MessageScrollerProvider>
+                            >
+                              {rows.map((row) => (
+                                <MessageScrollerItem
+                                  key={row.key}
+                                  messageId={row.key}
+                                  scrollAnchor={row.role === "user"}
+                                >
+                                  <ThreadRowView
+                                    mark={markOf(row)}
+                                    render={rowOf}
+                                    row={row}
+                                    sig={sig}
+                                  />
+                                </MessageScrollerItem>
+                              ))}
+                              {/* «Сжать чат» (D37): offered under a heavy answer, or asked for from the menu */}
+                              <CompactSlot compaction={compaction} />
+                              {error &&
+                                !busy &&
+                                chatProblem(error) !== "updating" && (
+                                  <MessageScrollerItem messageId="error">
+                                    <ChatError error={error} onRetry={retry} />
+                                  </MessageScrollerItem>
+                                )}
+                            </MessageScrollerContent>
+                          </MessageScrollerViewport>
+                          <MessageScrollerButton>
+                            <ArrowDown />
+                            <span className="sr-only">{t("toLatest")}</span>
+                          </MessageScrollerButton>
+                        </MessageScroller>
+                        {/* max-w-4xl: the column of the thread below */}
+                        <ThreadMap column={896} items={threadMapItems(rows)} />
+                        <SeatQuestion
+                          rowKey={resume ? lastQuestionKey(rows) : undefined}
+                        />
+                      </MessageScrollerProvider>
+                    </WorkPhaseProvider>
                   </ServerClockProvider>
                   {/* A new chat's screen over the empty thread: the first question fades it out and rises in under it */}
                   <AnimatePresence initial={false}>

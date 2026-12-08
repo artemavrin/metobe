@@ -108,10 +108,13 @@ import { splitMentions } from "@/lib/mentions";
 import {
   answerTexts,
   countHidden,
+  hiddenKeys,
+  shownKeys,
   splitLabels,
   splitMemory,
 } from "@/lib/model-view";
 import { looksLikeSecret } from "@/lib/secret-hint";
+import { widgetTexts } from "@/lib/widget-lens";
 
 import "gridora/styles.css";
 import "streamdown/styles.css";
@@ -1066,9 +1069,12 @@ const AnswerPiece = ({
   onServerReady,
   seen,
   swap,
+  hidden,
 }: {
   /** The model's own words for this block, with the record's labels: shown instead of the text while the shield is on. */
   seen?: { text: string | undefined; labels: ModelPayload["labels"] };
+  /** A widget (a table, a chart, figures) as the model had its values, while the shield is on. */
+  hidden?: ModelPayload["labels"];
   /** The words swap in place: the model's in, or the chat's back. */
   swap?: string;
   block: AnswerBlock;
@@ -1079,13 +1085,13 @@ const AnswerPiece = ({
   onServerReady?: (id: string) => void;
 }) => {
   if (block.kind === "table") {
-    return <AnswerTable part={block.part} />;
+    return <AnswerTable labels={hidden} part={block.part} />;
   }
   if (block.kind === "chart") {
-    return <AnswerChart part={block.part} />;
+    return <AnswerChart labels={hidden} part={block.part} />;
   }
   if (block.kind === "metrics") {
-    return <AnswerMetrics part={block.part} />;
+    return <AnswerMetrics labels={hidden} part={block.part} />;
   }
   if (block.kind === "memory-card" || block.kind === "memory-promises") {
     // The memory is the owner's: a shared chat's reader sees the answer's words, not the card (it has no buttons to give).
@@ -1167,7 +1173,14 @@ const useAnswerLens = (
   const payload = useContext(ModelPayloadsContext)[message?.id ?? ""];
   const lens = useLens();
   const texts = payload ? answerTexts(payload, workIdsOf(steps)) : [];
-  const hidden = payload ? countHidden(texts, payload.labels) : 0;
+  // The model's words and the widgets the server built from the real values: an answer that is only a table with
+  // names in it has its shield too.
+  const hidden = payload
+    ? new Set([
+        ...hiddenKeys(texts, payload.labels),
+        ...shownKeys(widgetTexts(blocks), payload.labels),
+      ]).size
+    : 0;
   const words =
     payload && lens.on && hidden > 0
       ? { labels: payload.labels, of: modelWordsOf(blocks, texts) }
@@ -1183,16 +1196,24 @@ const useAnswerLens = (
         />
       ) : undefined,
     /** What a block shows: its words keyed by the side shown, so the swap plays in place; the model's while on. */
-    of: (block: AnswerBlock) =>
-      block.kind === "text"
-        ? {
-            key: `${block.key}:${lens.on}`,
-            seen: words
-              ? { labels: words.labels, text: words.of.get(block.key) }
-              : undefined,
-            swap: lens.swap,
-          }
-        : { key: block.key },
+    of: (block: AnswerBlock) => {
+      if (block.kind === "text") {
+        return {
+          key: `${block.key}:${lens.on}`,
+          seen: words
+            ? { labels: words.labels, text: words.of.get(block.key) }
+            : undefined,
+          swap: lens.swap,
+        };
+      }
+      // A widget the server built from a tool result: its words as the model had their values.
+      return (block.kind === "table" ||
+        block.kind === "chart" ||
+        block.kind === "metrics") &&
+        words
+        ? { hidden: words.labels, key: `${block.key}:${lens.on}` }
+        : { key: block.key };
+    },
     payload,
   };
 };
@@ -1260,7 +1281,8 @@ export const AssistantMessage = ({
         key={seen.key}
         onAsk={onAsk}
         onServerReady={onServerReady}
-        seen={seen.seen}
+        hidden={"hidden" in seen ? seen.hidden : undefined}
+        seen={"seen" in seen ? seen.seen : undefined}
         servers={servers}
         swap={seen.swap}
       />

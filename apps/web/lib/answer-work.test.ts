@@ -218,6 +218,17 @@ describe("an answer's work and its answer", () => {
     expect(blocks).toEqual(["text", "chart:c2"]);
   });
 
+  it("drops failed widgets when the answer goes on in words", () => {
+    const { blocks } = shape([
+      call("q", "m_run_query"),
+      failed("t1", "table"),
+      failed("t2", "table"),
+      failed("t3", "table"),
+      text("| Контрагент | Сумма |"),
+    ]);
+    expect(blocks).toEqual(["text"]);
+  });
+
   it("keeps a failed widget that was not built again, and one of another kind", () => {
     expect(
       shape([call("q", "m_run_query"), failed("c1", "chart")]).blocks

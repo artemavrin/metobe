@@ -78,6 +78,78 @@ export const splitLabels = (text: string, labels: ModelLabel[]): Piece[] => {
   return pieces;
 };
 
+/** The record's values a text built from the real ones may hold: each once, the longest first, so a full name wins over a part of it. */
+const valuesOf = (labels: ModelLabel[]) => {
+  const byValue = new Map<string, ModelLabel>();
+  for (const l of labels) {
+    if (l.value.trim().length > 1 && !byValue.has(l.value)) {
+      byValue.set(l.value, l);
+    }
+  }
+  // toSorted is past the ES2022 target; the spread is a fresh array.
+  // oxlint-disable-next-line unicorn/no-array-sort -- sorts its own copy
+  return [...byValue.values()].sort((a, b) => b.value.length - a.value.length);
+};
+
+const escape = (text: string) =>
+  text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+
+/** A value as a whole word: no letter or digit glued to it, so «Сумма» is not found inside «СуммаПродажи». */
+const wordOf = (value: string) =>
+  new RegExp(
+    String.raw`(?<![\p{L}\p{N}_])${escape(value)}(?![\p{L}\p{N}_])`,
+    "gu"
+  );
+
+/**
+ * A text the app built from the real values (a widget the server took from a tool result) as the model had them: each
+ * value the record hid stands as its label.
+ */
+export const hideValues = (text: string, labels: ModelLabel[]): Piece[] => {
+  let pieces: Piece[] = [text];
+  for (const l of valuesOf(labels)) {
+    const word = wordOf(l.value);
+    pieces = pieces.flatMap((p) => {
+      if (typeof p !== "string" || !p.includes(l.value)) {
+        return [p];
+      }
+      const out: Piece[] = [];
+      let last = 0;
+      for (const m of p.matchAll(word)) {
+        if (m.index > last) {
+          out.push(p.slice(last, m.index));
+        }
+        out.push({ key: labelKey(l.label), label: l.label, value: l.value });
+        last = m.index + m[0].length;
+      }
+      if (last < p.length) {
+        out.push(p.slice(last));
+      }
+      return out;
+    });
+  }
+  return pieces;
+};
+
+/** {@link hideValues} as plain text, for where a chip cannot stand (a chart's canvas, a header). */
+export const hideText = (text: string, labels: ModelLabel[]) =>
+  hideValues(text, labels)
+    .map((p) => (typeof p === "string" ? p : p.label))
+    .join("");
+
+/** The hidden values that stand, written out, in texts built from the real ones: one key per value. */
+export const shownKeys = (texts: string[], labels: ModelLabel[]) => {
+  const keys = new Set<string>();
+  for (const text of texts) {
+    for (const p of hideValues(text, labels)) {
+      if (typeof p !== "string") {
+        keys.add(p.key);
+      }
+    }
+  }
+  return keys;
+};
+
 // The app puts what it remembers in front of the person's message (memory-read.ts, `<memory>…</memory>`): the model
 // gets both, but only the rest is the person's words.
 const MEMORY = /^\s*<memory>\n?(?<memory>[\s\S]*?)\n?<\/memory>\s*/u;
@@ -90,8 +162,8 @@ export const splitMemory = (text: string) => {
     : { memory: null, own: text };
 };
 
-/** How many different values the texts hide. */
-export const countHidden = (texts: string[], labels: ModelLabel[]) => {
+/** The different values the texts hide: one key per value. */
+export const hiddenKeys = (texts: string[], labels: ModelLabel[]) => {
   const find = labelLookup(labels);
   const keys = new Set<string>();
   for (const text of texts) {
@@ -101,8 +173,12 @@ export const countHidden = (texts: string[], labels: ModelLabel[]) => {
       }
     }
   }
-  return keys.size;
+  return keys;
 };
+
+/** How many different values the texts hide. */
+export const countHidden = (texts: string[], labels: ModelLabel[]) =>
+  hiddenKeys(texts, labels).size;
 
 /** What the model wrote to a tool, readable: JSON laid out like the chat's own input, anything else as it came. */
 export const inputText = (input: unknown) => {

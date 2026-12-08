@@ -1,5 +1,6 @@
 "use client";
 
+import type { ModelLabel } from "@metobe/contracts/chat";
 import type { MetricResult } from "@metobe/contracts/metrics";
 import { Skeleton } from "@metobe/ui/components/skeleton";
 import { cn } from "@metobe/ui/lib/utils";
@@ -32,6 +33,7 @@ import {
 } from "@/components/chat/widget-frame";
 import type { MetricsPart } from "@/lib/answer-work";
 import { metricsView } from "@/lib/metrics-data";
+import { hideMetrics } from "@/lib/widget-lens";
 
 // Key figures the model builds in its answer (the prototype's «Полоса»: /dev/prototypes/metrics): no cards and no
 // frame, the figures stand on the page like a printed table of key numbers. The first is large with its history beside
@@ -268,9 +270,18 @@ const Figures = ({
   );
 };
 
-export const AnswerMetrics = ({ part }: { part: MetricsPart }) => {
+export const AnswerMetrics = ({
+  part,
+  labels,
+}: {
+  part: MetricsPart;
+  /** While the shield is on: the record's labels, so the figures read as the model had their values. */
+  labels?: ModelLabel[];
+}) => {
   const t = useTranslations("chat.metrics");
-  const view = metricsView(part);
+  const view = labels
+    ? hideMetrics(metricsView(part), labels)
+    : metricsView(part);
   // Fixed at the first render: figures built as the model wrote them play their arrival, ones opened from the
   // history do not.
   // oxlint-disable-next-line react/hook-use-state -- made once and never changed: no setter to name

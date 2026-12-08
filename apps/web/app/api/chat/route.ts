@@ -8,6 +8,7 @@ import type {
   ChatErrorCode,
   ChatMessage,
   ChatRequest,
+  WorkPhase,
 } from "@metobe/contracts/chat";
 import { getInstructions } from "@metobe/core/account";
 import { getLanguageModel } from "@metobe/core/ai";
@@ -513,12 +514,20 @@ export const POST = async (request: Request) => {
 
   // What the model saw (PII-GUARD-PLAN З4): kept next to the messages when data protection masked the call.
   const payloads = payloadRecorder();
+  // What the work waits for between steps, for the chat to show it as a step: the guard masking the call, then the
+  // model. The stream opens later, so its writer comes in then.
+  const phase: { write?: (data: WorkPhase) => void } = {};
   let languageModel: Awaited<ReturnType<typeof getLanguageModel>>;
   try {
     // The data protection session is the chat: a person keeps one label across turns.
     languageModel = await getLanguageModel(model.sourceId, model.modelId, {
       session: id,
       ...payloads.use,
+      onMasked: (call) => {
+        payloads.use.onMasked(call);
+        phase.write?.("model");
+      },
+      onMasking: () => phase.write?.("masking"),
     });
   } catch (error) {
     console.error("chat: could not build the model", model.id, error);
@@ -567,6 +576,8 @@ export const POST = async (request: Request) => {
     execute: async ({ writer }) => {
       // The server's time, for the page to count a running step by (a reloaded page gets its own, from the record).
       writer.write({ data: Date.now(), transient: true, type: "data-clock" });
+      phase.write = (data) =>
+        writer.write({ data, transient: true, type: "data-phase" });
       // A new chat gets its name from the titles model while the answer streams; the sidebar takes it at once.
       const name = async () => {
         const title =

@@ -29,6 +29,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { LensMark, Seen, useLens } from "@/components/chat/model-lens";
 import { useClock } from "@/components/chat/server-clock";
 import { ThoughtWindow } from "@/components/chat/thought-window";
+import { useWorkPhase } from "@/components/chat/work-phase";
 import {
   activityRows,
   foldCount,
@@ -959,6 +960,58 @@ const Row = ({
   );
 };
 
+/** Between steps nothing runs while the work goes on: the wait gets a line of its own. */
+const waitsBetweenSteps = (rows: ActivityRow[], working: boolean) =>
+  working &&
+  rows.length > 0 &&
+  !rows.some((r) => r.state === "running" || r.state === "waiting");
+
+/**
+ * The wait between steps as a step of its own: the last step ended, the next has not begun, the work goes on. Says what
+ * it waits for — the data protection masking the call, or the model — so the list never stands still.
+ */
+const PendingRow = ({
+  rows,
+  working,
+}: {
+  rows: ActivityRow[];
+  working: boolean;
+}) => {
+  const say = useSay();
+  const phase = useWorkPhase();
+  if (!waitsBetweenSteps(rows, working)) {
+    return null;
+  }
+  return (
+    <div
+      className={cn(
+        "relative grid w-full grid-cols-[1.25rem_1fr_auto_0.875rem] items-center gap-2 rounded-md py-1 pr-1 text-sm",
+        APPEAR
+      )}
+    >
+      <span
+        className={cn(
+          "text-muted-foreground relative z-10 grid size-5 place-items-center",
+          SURFACE
+        )}
+      >
+        <Loader />
+      </span>
+      {/* The words change with the phase: the line fades in again, no movement. */}
+      <span
+        className={cn("animate-in fade-in min-w-0 truncate duration-150", EASE)}
+        key={phase}
+      >
+        <span className="shimmer">
+          {phase === "masking" ? say.activity("masking") : say.chat("thinking")}
+        </span>
+      </span>
+      <span />
+      <span />
+    </div>
+  );
+};
+
 const DOT = {
   asking: "bg-amber-500",
   done: "bg-emerald-500",
@@ -1125,6 +1178,7 @@ export const ActivityBlock = ({
                 />
               </Expand>
             ))}
+            <PendingRow rows={rows} working={working} />
           </div>
         </div>
       </Expand>

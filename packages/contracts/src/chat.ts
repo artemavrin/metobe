@@ -60,8 +60,9 @@ export type CompactionData = {
 /**
  * Data the stream sends besides the answer; `title` — a new chat's name from the titles model, `naming` — that the
  * request for it has begun, so the sidebar shows the chat being named, `clock` — the server's time now, so the page can
- * count a running step from the server's clock (none of them is stored); `compaction` — a stored compaction message's
- * own part (above).
+ * count a running step from the server's clock, `phase` — what the work waits for between steps: the data protection
+ * masking the call, or the model (none of them is stored); `compaction` — a stored compaction message's own part
+ * (above).
  */
 // A type alias, not an interface: AI SDK wants a Record, and an interface is not assignable to one.
 // oxlint-disable-next-line typescript/consistent-type-definitions -- see above
@@ -69,8 +70,12 @@ export type ChatDataParts = {
   title: string;
   naming: boolean;
   clock: number;
+  phase: WorkPhase;
   compaction: CompactionData;
 };
+
+/** What the work waits for between its steps: the data protection masking the call, or the model's next step. */
+export type WorkPhase = "masking" | "model";
 
 /**
  * Our own tools (MCP tools arrive as dynamic tools): the table and the chart drawn in the answer, searching the web

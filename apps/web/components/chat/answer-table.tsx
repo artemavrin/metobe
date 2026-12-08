@@ -1,5 +1,6 @@
 "use client";
 
+import type { ModelLabel } from "@metobe/contracts/chat";
 import { TABLE_MAX_ROWS } from "@metobe/contracts/table";
 import type { TableCell, TableColumnType } from "@metobe/contracts/table";
 import { Button } from "@metobe/ui/components/button";
@@ -45,12 +46,14 @@ import { useFormatter, useTranslations } from "next-intl";
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 
+import { Seen } from "@/components/chat/model-lens";
 import {
   PartialNote,
   WidgetFailure,
   WidgetFrame,
 } from "@/components/chat/widget-frame";
 import type { TablePart } from "@/lib/answer-work";
+import { hideValues } from "@/lib/model-view";
 import {
   categoryValues,
   firstSeen,
@@ -62,6 +65,7 @@ import {
   tableView,
 } from "@/lib/table-data";
 import type { TableColumn, TableRow } from "@/lib/table-data";
+import { hideTableHead } from "@/lib/widget-lens";
 
 // The grid's own features and the grouping ReUI leaves out by default (data-grid-grouping-3): the model may group the
 // rows by one or two columns, sum a number column up in the group rows and at the foot, and tint a column by its value.
@@ -134,10 +138,13 @@ const CellValue = ({
   value,
   type,
   tone,
+  labels,
 }: {
   value: TableCell;
   type: TableColumnType;
   tone?: string;
+  /** While the shield is on: the values the model had as labels stand as their chips. */
+  labels?: ModelLabel[];
 }) => {
   const format = useFormatter();
   const t = useTranslations("chat.table");
@@ -166,17 +173,25 @@ const CellValue = ({
       </span>
     );
   }
+  const text = labels ? (
+    // One span: the category's row is a flex box with a gap, which would part a chip from the stop after it.
+    <span>
+      <Seen pieces={hideValues(String(value), labels)} />
+    </span>
+  ) : (
+    String(value)
+  );
   if (type === "category") {
     return (
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
         <Dot tone={tone ?? OTHER_TONE} />
-        {String(value)}
+        {text}
       </span>
     );
   }
   return (
     <span className="line-clamp-2 min-w-[12ch]" title={String(value)}>
-      {String(value)}
+      {text}
     </span>
   );
 };
@@ -420,10 +435,19 @@ const CopyTable = ({
   );
 };
 
-export const AnswerTable = ({ part }: { part: TablePart }) => {
+export const AnswerTable = ({
+  part,
+  labels,
+}: {
+  part: TablePart;
+  /** While the shield is on: the record's labels, so the rows read as the model had their values. */
+  labels?: ModelLabel[];
+}) => {
   const t = useTranslations("chat.table");
   const copy = useFilterCopy();
-  const view = tableView(part);
+  const view = labels
+    ? hideTableHead(tableView(part), labels)
+    : tableView(part);
   const [query, setQuery] = useState<FilterQuery>(() => createFilterQuery([]));
   const [sorting, setSorting] = useState<SortingState>([]);
   // Every group open to start with: the user came for the rows.
@@ -486,6 +510,7 @@ export const AnswerTable = ({ part }: { part: TablePart }) => {
         return (
           <GroupLabel row={row}>
             <CellValue
+              labels={labels}
               tone={tone}
               type={c.type}
               value={(row.groupingValue ?? null) as TableCell}
@@ -512,7 +537,9 @@ export const AnswerTable = ({ part }: { part: TablePart }) => {
       if (cell.getIsPlaceholder()) {
         return null;
       }
-      const plain = <CellValue tone={tone} type={c.type} value={value} />;
+      const plain = (
+        <CellValue labels={labels} tone={tone} type={c.type} value={value} />
+      );
       const range = ranges[i];
       return c.heat && range ? (
         <Tint heat={c.heat} range={range} value={value}>

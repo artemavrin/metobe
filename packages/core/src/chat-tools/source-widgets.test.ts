@@ -123,6 +123,33 @@ describe("the rows of a table from a tool result", () => {
     expect(total).toBe(300);
   });
 
+  it("gives a share column each row's part of the whole result, in percent", () => {
+    const shares: TableInput = {
+      ...input({ limit: 2, sort: { desc: true, field: "Выручка" } }),
+      columns: [
+        { field: "Товар", label: "Номенклатура", type: "text" },
+        { field: "Выручка", label: "Выручка", type: "number" },
+        { field: "Выручка", label: "Доля, %", share: true, type: "number" },
+      ],
+    };
+    // Выручка of 300 rows is 100…399: 74 850 in all.
+    expect(rowsFrom(shares, table()).rows).toEqual([
+      ["Товар 299", 399, 0.5],
+      ["Товар 298", 398, 0.5],
+    ]);
+  });
+
+  it("refuses a second column that shows the same field again", () => {
+    const twice: TableInput = {
+      ...input(),
+      columns: [
+        { field: "Выручка", label: "Выручка", type: "number" },
+        { field: "Выручка", label: "Доля, %", type: "number" },
+      ],
+    };
+    expect(() => rowsFrom(twice, table())).toThrow(/share: true/u);
+  });
+
   it("cuts a long result at the table's most and keeps the total", () => {
     const out = tableOutput(input({}), table(600));
     expect(out.rows).toBe(500);

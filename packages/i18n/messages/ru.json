@@ -450,6 +450,7 @@
       "steps": "{count, plural, one {# шаг} few {# шага} many {# шагов} other {# шага}}",
       "more": "Ещё {count, plural, one {# шаг} few {# шага} many {# шагов} other {# шага}}",
       "thought": "Подумал",
+      "masking": "Скрывает личные данные…",
       "note": "Пояснение",
       "sec": "с"
     },

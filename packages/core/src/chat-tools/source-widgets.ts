@@ -179,6 +179,29 @@ export const rowsFrom = (
   const indexes = input.columns.map((c, i) =>
     need(table, c.field ?? c.label, `columns[${i}].field`)
   );
+  const seen = new Map<string, number>();
+  for (const [c, column] of input.columns.entries()) {
+    const key = `${indexes[c]}:${column.share === true}`;
+    const before = seen.get(key);
+    if (before !== undefined) {
+      throw new SourceError(
+        `columns[${c}] shows the same field as columns[${before}]. For a share of the total set \`share: true\` on it — the server computes the percent; otherwise drop the column.`
+      );
+    }
+    seen.set(key, c);
+  }
+  // A share column's whole: the sum of its field over every row of the result, not only the rows kept.
+  const totals = input.columns.map((column, c) => {
+    let sum = 0;
+    if (column.share) {
+      for (const row of table.rows) {
+        const cell = row[indexes[c] ?? -1] ?? null;
+        const n = typeof cell === "string" ? toNumber(cell) : cell;
+        sum += typeof n === "number" ? n : 0;
+      }
+    }
+    return sum;
+  });
   let { rows } = table;
   if (from?.sort) {
     const by = need(table, from.sort.field, "from.sort.field");
@@ -202,10 +225,17 @@ export const rowsFrom = (
   return {
     rows: kept.map((row) =>
       indexes.map((i, c) => {
-        const cell = row[i] ?? null;
+        let cell = row[i] ?? null;
         // A column the model calls a number holds numbers, even where the source wrote them as text.
         if (input.columns[c]?.type === "number" && typeof cell === "string") {
-          return toNumber(cell);
+          cell = toNumber(cell);
+        }
+        const total = totals[c] ?? 0;
+        if (input.columns[c]?.share) {
+          // A share in percent with one decimal: 63.9; none of a zero total.
+          return typeof cell === "number" && total !== 0
+            ? Math.round((cell / total) * 1000) / 10
+            : null;
         }
         return cell;
       })
