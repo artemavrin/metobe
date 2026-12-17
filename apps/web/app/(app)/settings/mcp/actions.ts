@@ -381,7 +381,7 @@ export const setApprovals = async (
   await requireAdmin();
   const item = await itemOf(id);
   const value = z.enum(toolApprovals).parse(approval);
-  const names = z.array(z.string().min(1).max(200)).max(1000).parse(tools);
+  const names = z.array(z.string().min(1).max(200)).max(3000).parse(tools);
   await updateCatalogItem(item.id, {
     approvalPolicy: {
       ...item.approvalPolicy,

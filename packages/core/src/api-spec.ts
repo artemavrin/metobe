@@ -20,8 +20,8 @@ import { parse as parseYaml } from "yaml";
 /** Bumped when the same description would compile differently. */
 export const COMPILER_VERSION = 1;
 
-/** More operations than this are left out: a description that big is a whole platform, not a tool set. */
-const MAX_OPERATIONS = 1000;
+/** More operations than this are left out. A big platform's description fits (Bitrix24's is over two thousand); the chat lends such tools on demand. */
+const MAX_OPERATIONS = 3000;
 /** A tool's name is at most 64 characters; the item's key (up to 24) and `_` come first. */
 const NAME_MAX = 39;
 const DESCRIPTION_MAX = 1000;

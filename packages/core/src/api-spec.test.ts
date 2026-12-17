@@ -118,6 +118,19 @@ const byName = (spec: ReturnType<typeof compileSpec>, name: string) => {
   return op;
 };
 
+/** A description of `count` bare operations. */
+const withOperations = (count: number) =>
+  compileSpec({
+    info: { title: "x", version: "1" },
+    openapi: "3.1.0",
+    paths: Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [
+        `/m${i}`,
+        { post: { operationId: `m${i}` } },
+      ])
+    ),
+  });
+
 describe("compileSpec", () => {
   it("compiles OpenAPI 3.0 operations into tools", () => {
     const spec = compileSpec(petStore);
@@ -309,6 +322,14 @@ describe("compileSpec", () => {
       { code: "external_ref", where: "other.yaml#/Thing" },
       { code: "oauth" },
     ]);
+  });
+
+  it("takes a platform's thousands of operations and leaves out the rest past the cap", () => {
+    expect(withOperations(2200).operations).toHaveLength(2200);
+    expect(withOperations(2200).warnings).toEqual([]);
+    const over = withOperations(3001);
+    expect(over.operations).toHaveLength(3000);
+    expect(over.warnings).toEqual([{ code: "too_many" }]);
   });
 
   it("refuses what is not OpenAPI or has nothing to call", () => {

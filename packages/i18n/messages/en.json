@@ -1465,7 +1465,7 @@
       "skipped_body": "Skipped an operation that takes a file: {where}",
       "skipped_cookie": "Skipped an operation that needs a cookie: {where}",
       "oauth": "Signing in to the API with OAuth is not supported here: use an access token",
-      "too_many": "More than 1000 operations; the rest were not added",
+      "too_many": "More than 3000 operations; the rest were not added",
       "trimmed_schema": "The operation input is too large and was shortened: {where}"
     }
   },
