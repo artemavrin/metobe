@@ -9,7 +9,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@metobe/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@metobe/ui/components/field";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@metobe/ui/components/field";
 import { Input } from "@metobe/ui/components/input";
 import {
   InputGroup,
@@ -25,6 +30,7 @@ import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 
 import { BrandLogo } from "@/components/brand-logo";
+import { fitsBase } from "@/lib/path-key";
 
 type Auth = ChatServer["auth"];
 
@@ -35,6 +41,12 @@ const secretOf = (auth: Auth | undefined) => {
   }
   if (auth === "header") {
     return { label: "headerValue", what: "key" } as const;
+  }
+  if (auth === "query") {
+    return { label: "key", what: "key" } as const;
+  }
+  if (auth === "path") {
+    return { label: "pathKey", what: "key" } as const;
   }
   return { label: "token", what: "token" } as const;
 };
@@ -80,6 +92,72 @@ const SecretField = ({
         </InputGroupAddon>
       )}
     </InputGroup>
+  );
+};
+
+type Problem = "refused" | "error" | "outside";
+
+/** The name the key goes under, when the server has one: a header's or a parameter's. */
+const keyNameOf = (server: ChatServer | null) => {
+  if (server?.auth === "header") {
+    return server.headerName ?? null;
+  }
+  return server?.auth === "query" ? (server.queryName ?? null) : null;
+};
+
+/** The key's field: its label with the name it goes under, the dots, what went wrong; a key in the address shows where it goes. */
+const SecretRow = ({
+  auth,
+  base,
+  basic,
+  keyName,
+  onChange,
+  pending,
+  problem,
+  value,
+}: {
+  auth: Auth | undefined;
+  base: string | undefined;
+  basic: boolean;
+  keyName: string | null;
+  onChange: (value: string) => void;
+  pending: boolean;
+  problem: Problem | null;
+  value: string;
+}) => {
+  const t = useTranslations("chat.mcp");
+  const kind = secretOf(auth);
+  const invalid = problem === "refused" || problem === "outside";
+  return (
+    <Field data-invalid={invalid}>
+      <FieldLabel className="gap-2" htmlFor="mcp-connect-secret">
+        {t(kind.label)}
+        {keyName && (
+          <code className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-[11px] font-normal">
+            {keyName}
+          </code>
+        )}
+      </FieldLabel>
+      <SecretField
+        autoFocus={!basic}
+        disabled={pending}
+        id="mcp-connect-secret"
+        invalid={invalid}
+        onChange={onChange}
+        value={value}
+      />
+      {problem === "refused" && (
+        <FieldError>{basic ? t("refusedLogin") : t("refusedKey")}</FieldError>
+      )}
+      {problem === "outside" && (
+        <FieldError>{t("pathInvalid", { base: base ?? "" })}</FieldError>
+      )}
+      {base && problem !== "outside" && (
+        <FieldDescription className="break-all">
+          {t("pathHint", { base })}
+        </FieldDescription>
+      )}
+    </Field>
   );
 };
 
@@ -146,16 +224,19 @@ export const ConnectDialog = ({
   const t = useTranslations("chat.mcp");
   const [username, setUsername] = useState("");
   const [secret, setSecret] = useState("");
-  const [problem, setProblem] = useState<"refused" | "error" | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
   const [pending, start] = useTransition();
   const basic = server?.auth === "basic";
   const title = server?.title ?? "";
-  const kind = secretOf(server?.auth);
-  const headerName = server?.auth === "header" ? server.headerName : null;
+  const base = server?.auth === "path" ? server.base : undefined;
   const ready = secret.trim() !== "" && (!basic || username.trim() !== "");
   const submit = () =>
     start(async () => {
       setProblem(null);
+      if (!fitsBase(secret, base)) {
+        setProblem("outside");
+        return;
+      }
       const result = await onConnect(
         secret.trim(),
         basic ? username.trim() : undefined
@@ -221,29 +302,16 @@ export const ConnectDialog = ({
               />
             </Field>
           )}
-          <Field data-invalid={problem === "refused"}>
-            <FieldLabel className="gap-2" htmlFor="mcp-connect-secret">
-              {t(kind.label)}
-              {headerName && (
-                <code className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-[11px] font-normal">
-                  {headerName}
-                </code>
-              )}
-            </FieldLabel>
-            <SecretField
-              autoFocus={!basic}
-              disabled={pending}
-              id="mcp-connect-secret"
-              invalid={problem === "refused"}
-              onChange={setSecret}
-              value={secret}
-            />
-            {problem === "refused" && (
-              <FieldError>
-                {basic ? t("refusedLogin") : t("refusedKey")}
-              </FieldError>
-            )}
-          </Field>
+          <SecretRow
+            auth={server?.auth}
+            base={base}
+            basic={basic}
+            keyName={keyNameOf(server)}
+            onChange={setSecret}
+            pending={pending}
+            problem={problem}
+            value={secret}
+          />
           {problem === "error" && (
             <Alert variant="warning">
               <CircleAlert />
@@ -262,7 +330,7 @@ export const ConnectDialog = ({
           />
           <p className="text-muted-foreground text-center text-xs text-balance">
             <Lock className="mr-1 inline size-3.5 -translate-y-px align-middle" />
-            {t("kept", { what: kind.what })}
+            {t("kept", { what: secretOf(server?.auth).what })}
           </p>
         </div>
       </DialogContent>

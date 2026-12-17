@@ -20,6 +20,7 @@
     "@metobe/db": "workspace:*",
     "@metobe/emails": "workspace:*",
     "@metobe/i18n": "workspace:*",
+    "@scalar/openapi-upgrader": "0.5.9",
     "ai": "7.0.173",
     "better-auth": "^1.7.5",
     "bullmq": "6.3.19",

@@ -1,24 +1,38 @@
 "use server";
 
+import type { ApiSpecError, ApiSpecSummary } from "@metobe/contracts/api-specs";
 import {
   CATALOG_INSTRUCTIONS_MAX,
+  apiAuthKinds,
+  authKindsOf,
   catalogAccessModes,
+  catalogConfigSchema,
   catalogKeySchema,
   catalogLogoSchema,
   credentialModes,
   mcpAuthKinds,
-  mcpConfigSchema,
   mcpTransports,
+  queryNameSchema,
   toolApprovals,
 } from "@metobe/contracts/catalog";
+import { SpecError } from "@metobe/core/api-spec";
 import {
+  fetchSpecText,
+  getSpec,
+  importSpec,
+  specSummary,
+} from "@metobe/core/api-specs";
+import {
+  apiItemFields,
   checkCatalogItem,
   createCatalogItem,
   deleteCatalogItem,
   getCatalogItem,
   listCatalog,
+  secretOf,
   setCatalogAccess,
   setCatalogToken,
+  setItemSpec,
   signOutCatalogItem,
   updateCatalogItem,
 } from "@metobe/core/catalog";
@@ -28,7 +42,8 @@ import { z } from "zod";
 import { OAUTH_POPUP_RETURN } from "@/lib/oauth-window";
 import { getSettingsViewer } from "@/lib/settings-access";
 
-// MCP servers of the catalog (M4): admins only; every change refreshes the settings layout (the sidebar's rows).
+// MCP servers and APIs of the catalog (M4, ARCH §17.8): admins only; every change refreshes the settings layout
+// (the sidebar's rows).
 
 const requireAdmin = async () => {
   const { admin, user } = await getSettingsViewer();
@@ -83,8 +98,8 @@ export const create = async (input: {
 }): Promise<CreateResult> => {
   await requireAdmin();
   const title = z.string().trim().min(1).max(100).safeParse(input.title);
-  const config = mcpConfigSchema.safeParse({
-    auth: input.auth,
+  const config = catalogConfigSchema.safeParse({
+    auth: z.enum(mcpAuthKinds).safeParse(input.auth).data,
     headerName: input.auth === "header" ? "X-API-Key" : undefined,
     transport: "http",
     url: input.url.trim(),
@@ -100,6 +115,121 @@ export const create = async (input: {
   });
   refresh();
   return { id: item.id, ok: true };
+};
+
+export type SpecResult =
+  | { ok: true; spec: ApiSpecSummary; specUrl: string | null }
+  | { ok: false; error: ApiSpecError };
+
+const specFailure = (error: unknown): SpecResult => {
+  if (error instanceof SpecError) {
+    return { error: error.code, ok: false };
+  }
+  console.error("api: a description could not be taken", error);
+  return { error: "fetch", ok: false };
+};
+
+const linkSchema = z.url({ protocol: /^https?$/u }).max(2000);
+
+/** An API's description by link: taken (or found — the same content is one) and summed up for the form. */
+export const loadSpec = async (url: string): Promise<SpecResult> => {
+  const user = await requireAdmin();
+  const link = linkSchema.safeParse(url.trim());
+  if (!link.success) {
+    return { error: "fetch", ok: false };
+  }
+  try {
+    const spec = await importSpec(await fetchSpecText(link.data), user.id);
+    return { ok: true, spec: specSummary(spec, link.data), specUrl: link.data };
+  } catch (error) {
+    return specFailure(error);
+  }
+};
+
+/**
+ * A new API: its description (taken already), its base address and how it signs in. Its operations are its tools —
+ * reads go freely, everything else asks first; its page opens next — the key, the check.
+ */
+export const createApi = async (input: {
+  specId: string;
+  specUrl: string | null;
+  title: string;
+  url: string;
+  auth: string;
+  credentialMode: string;
+}): Promise<CreateResult> => {
+  await requireAdmin();
+  const spec = await getSpec(idSchema.parse(input.specId));
+  const title = z.string().trim().min(1).max(100).safeParse(input.title);
+  const auth = z.enum(apiAuthKinds).safeParse(input.auth);
+  if (!spec || !title.success || !auth.success) {
+    return { ok: false };
+  }
+  // A header's or a parameter's name as the description gives it, when it says that way to sign in.
+  const config = catalogConfigSchema.safeParse({
+    auth: auth.data,
+    headerName:
+      auth.data === "header"
+        ? (spec.auth?.headerName ?? "X-API-Key")
+        : undefined,
+    queryName:
+      auth.data === "query" ? (spec.auth?.queryName ?? "api_key") : undefined,
+    specUrl: input.specUrl ?? undefined,
+    url: input.url.trim().replace(/\/+$/u, ""),
+  });
+  if (!config.success) {
+    return { ok: false };
+  }
+  const item = await createCatalogItem({
+    ...apiItemFields(spec),
+    config: config.data,
+    credentialMode:
+      auth.data === "none"
+        ? "shared"
+        : z.enum(credentialModes).parse(input.credentialMode),
+    key: await keyFor(title.data, config.data.url),
+    title: title.data,
+    type: "http_api",
+  });
+  refresh();
+  return { id: item.id, ok: true };
+};
+
+/**
+ * An API takes another description: by its link again (`refresh`), a new link, or a file taken already. The admin's
+ * choices for the operations it keeps stay; a new operation is hidden until the admin opens it.
+ */
+export const replaceSpec = async (
+  id: string,
+  next: { specId: string; specUrl: string | null } | "refresh"
+): Promise<SpecResult> => {
+  const user = await requireAdmin();
+  const item = await itemOf(id);
+  if (item.type !== "http_api") {
+    return { error: "not_openapi", ok: false };
+  }
+  try {
+    let specUrl: string | null;
+    let spec;
+    if (next === "refresh") {
+      specUrl = item.config.specUrl ?? null;
+      if (!specUrl) {
+        return { error: "fetch", ok: false };
+      }
+      spec = await importSpec(await fetchSpecText(specUrl), user.id);
+    } else {
+      specUrl = next.specUrl ? linkSchema.parse(next.specUrl) : null;
+      spec = await getSpec(idSchema.parse(next.specId));
+    }
+    if (!spec) {
+      return { error: "fetch", ok: false };
+    }
+    await setItemSpec(item, spec, specUrl);
+    refresh();
+    return { ok: true, spec: specSummary(spec, specUrl ?? undefined), specUrl };
+  } catch (error) {
+    return specFailure(error);
+  }
 };
 
 export const rename = async (id: string, title: string) => {
@@ -144,18 +274,29 @@ export const setServer = async (
     transport?: string;
     auth?: string;
     headerName?: string;
+    queryName?: string;
     username?: string;
   }
 ): Promise<{ ok: boolean }> => {
   await requireAdmin();
   const item = await itemOf(id);
-  const config = mcpConfigSchema.safeParse({
+  const api = item.type === "http_api";
+  if (
+    (patch.auth && !authKindsOf(item.type).includes(patch.auth as never)) ||
+    (api && patch.transport) ||
+    (patch.queryName !== undefined &&
+      !queryNameSchema.safeParse(patch.queryName).success)
+  ) {
+    return { ok: false };
+  }
+  const config = catalogConfigSchema.safeParse({
     ...item.config,
     ...patch,
     ...(patch.transport
       ? { transport: z.enum(mcpTransports).parse(patch.transport) }
       : {}),
-    ...(patch.auth ? { auth: z.enum(mcpAuthKinds).parse(patch.auth) } : {}),
+    // An API's base is kept without its last slash: operations' paths start with one.
+    ...(api && patch.url ? { url: patch.url.trim().replace(/\/+$/u, "") } : {}),
   });
   if (!config.success) {
     return { ok: false };
@@ -197,7 +338,8 @@ export const setToken = async (
   if (
     item.credentialMode !== "shared" ||
     !secret.success ||
-    (basic && !login.success)
+    (basic && !login.success) ||
+    (secret.data && secretOf(item, secret.data) === null)
   ) {
     return { ok: false };
   }
