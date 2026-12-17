@@ -32,6 +32,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { KeyHelp } from "@/components/key-help";
 import { SettingsHeader } from "@/components/settings/settings-shell";
 
 import { create, createApi } from "./actions";
@@ -284,6 +285,13 @@ const ApiForm = () => {
         </Select>
         {spec.auth && auth === spec.auth.auth && (
           <FieldDescription>{t("new.api.authHint")}</FieldDescription>
+        )}
+        {auth !== "none" && (
+          <KeyHelp
+            help={spec.auth?.help}
+            more={t("new.api.helpMore")}
+            url={spec.auth?.helpUrl}
+          />
         )}
       </Field>
       {auth !== "none" && <ModeField mode={mode} onChange={setMode} />}

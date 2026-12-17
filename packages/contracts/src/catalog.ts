@@ -80,6 +80,10 @@ export const catalogConfigSchema = z.object({
     .string()
     .regex(/^[A-Za-z0-9-]{1,64}$/u)
     .optional(),
+  /** How to get the key, as the API's description puts it; shown where the key is asked for. */
+  help: z.string().max(1000).optional(),
+  /** Where to read more about getting the key. */
+  helpUrl: z.url({ protocol: /^https?$/u }).optional(),
   /** For `query` auth: the parameter's name, e.g. `api_key`. */
   queryName: queryNameSchema.optional(),
   /** For `oauth`: scopes to ask for, space-separated; none — what the server offers. */

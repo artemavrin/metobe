@@ -10,6 +10,7 @@ import type {
   ApiSpecWarningCode,
 } from "@metobe/contracts/api-specs";
 import { apiMethods } from "@metobe/contracts/api-specs";
+import { apiAuthKinds } from "@metobe/contracts/catalog";
 import { upgrade } from "@scalar/openapi-upgrader";
 import { parse as parseYaml } from "yaml";
 
@@ -683,6 +684,44 @@ const authOf = (ctx: Context, schemes: Json): ApiAuthHint | null => {
   return null;
 };
 
+/**
+ * `info.x-metobe-auth` — what the description's author says about signing in, beyond what OpenAPI can: the way
+ * itself (a webhook's key sits in the address, which OpenAPI has no scheme for), and how to get the key.
+ */
+const authNoteOf = (
+  info: Json
+): Partial<ApiAuthHint> & { auth?: ApiAuthHint["auth"] } => {
+  const note = info["x-metobe-auth"];
+  if (!isObject(note)) {
+    return {};
+  }
+  const kind = apiAuthKinds.find((x) => x === note.auth);
+  const help =
+    typeof note.help === "string" && note.help.trim()
+      ? clip(note.help.trim(), 1000)
+      : undefined;
+  const link = typeof note.helpUrl === "string" ? note.helpUrl.trim() : "";
+  const helpUrl = /^https?:\/\/\S+$/u.test(link) ? link : undefined;
+  return { auth: kind, help, helpUrl };
+};
+
+/** The way to sign in: the description's own note wins over what its security schemes say. */
+const withAuthNote = (
+  hint: ApiAuthHint | null,
+  info: Json
+): ApiAuthHint | null => {
+  const { auth, help, helpUrl } = authNoteOf(info);
+  if (!(auth || help || helpUrl)) {
+    return hint;
+  }
+  const base: ApiAuthHint = auth ? { auth } : (hint ?? { auth: "none" });
+  return {
+    ...base,
+    ...(help ? { help } : {}),
+    ...(helpUrl ? { helpUrl } : {}),
+  };
+};
+
 /** The parameters every key scheme takes its key in: the app sets them, the model never does. */
 const securityParams = (schemes: Json, ctx: Context): SecurityParam[] =>
   Object.values(schemes).flatMap((raw) => {
@@ -796,7 +835,7 @@ export const compileSpec = (parsed: unknown): CompiledSpec => {
   }
   const info = isObject(doc.info) ? doc.info : {};
   return {
-    auth: authOf(ctx, schemes),
+    auth: withAuthNote(authOf(ctx, schemes), info),
     operations,
     servers: serversOf(doc),
     title:

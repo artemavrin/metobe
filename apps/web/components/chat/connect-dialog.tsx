@@ -30,6 +30,7 @@ import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 
 import { BrandLogo } from "@/components/brand-logo";
+import { KeyHelp } from "@/components/key-help";
 import { fitsBase } from "@/lib/path-key";
 
 type Auth = ChatServer["auth"];
@@ -110,6 +111,7 @@ const SecretRow = ({
   auth,
   base,
   basic,
+  help,
   keyName,
   onChange,
   pending,
@@ -119,6 +121,7 @@ const SecretRow = ({
   auth: Auth | undefined;
   base: string | undefined;
   basic: boolean;
+  help: { text?: string; url?: string };
   keyName: string | null;
   onChange: (value: string) => void;
   pending: boolean;
@@ -157,6 +160,7 @@ const SecretRow = ({
           {t("pathHint", { base })}
         </FieldDescription>
       )}
+      <KeyHelp help={help.text} more={t("helpMore")} url={help.url} />
     </Field>
   );
 };
@@ -306,6 +310,7 @@ export const ConnectDialog = ({
             auth={server?.auth}
             base={base}
             basic={basic}
+            help={{ text: server?.help, url: server?.helpUrl }}
             keyName={keyNameOf(server)}
             onChange={setSecret}
             pending={pending}

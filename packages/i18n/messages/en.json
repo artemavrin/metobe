@@ -236,6 +236,7 @@
       "key": "Key",
       "pathKey": "Address with the key",
       "pathHint": "Starts with {base}",
+      "helpMore": "How to get the key",
       "pathInvalid": "The address must start with {base}"
     },
     "add": {
@@ -1331,6 +1332,7 @@
         "url": "API address",
         "urlHint": "Operation paths are added to it, e.g. https://api.example.com/v1",
         "authHint": "As the description says; you can change it",
+        "helpMore": "How to get the key",
         "invalid": "Check the name and the API address"
       }
     },
@@ -1445,6 +1447,7 @@
       "queryNameInvalid": "This name will not work: Latin letters, digits and _ . - [ ]",
       "pathKey": "Address with the key",
       "pathHint": "The address starts with {base}. You can paste it whole",
+      "helpMore": "How to get the key",
       "pathInvalid": "The address must start with {base}",
       "operations": "Operations"
     },

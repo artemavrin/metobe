@@ -54,6 +54,10 @@ export interface ApiAuthHint {
   auth: ApiAuthKind;
   headerName?: string;
   queryName?: string;
+  /** How to get the key, in the description's own words (`info.x-metobe-auth`): shown where the key is asked for. */
+  help?: string;
+  /** Where to read more about getting the key. */
+  helpUrl?: string;
 }
 
 /** What was left out or changed while compiling, for the admin. `where` — the operation or the reference. */

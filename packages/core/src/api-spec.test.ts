@@ -118,6 +118,13 @@ const byName = (spec: ReturnType<typeof compileSpec>, name: string) => {
   return op;
 };
 
+/** A description with a note on signing in. */
+const withNote = (note: unknown) => ({
+  info: { title: "x", version: "1", "x-metobe-auth": note },
+  openapi: "3.1.0",
+  paths: { "/a": { get: {} } },
+});
+
 /** A description of `count` bare operations. */
 const withOperations = (count: number) =>
   compileSpec({
@@ -294,6 +301,32 @@ describe("compileSpec", () => {
       { in: "path", key: "id", name: "id", required: true },
     ]);
     expect(spec.auth).toEqual({ auth: "none" });
+  });
+
+  it("takes the way to sign in and how to get the key from info.x-metobe-auth", () => {
+    expect(
+      compileSpec(
+        withNote({
+          auth: "path",
+          help: " Create a webhook. ",
+          helpUrl: "https://example.com/docs",
+        })
+      ).auth
+    ).toEqual({
+      auth: "path",
+      help: "Create a webhook.",
+      helpUrl: "https://example.com/docs",
+    });
+    // Only the text: the way stays what the schemes say. A link that is not http(s), or an unknown way, is dropped.
+    expect(compileSpec(withNote({ help: "Ask the admin" })).auth).toEqual({
+      auth: "none",
+      help: "Ask the admin",
+    });
+    expect(
+      compileSpec(
+        withNote({ auth: "magic", helpUrl: "ftp://example.com/docs" })
+      ).auth
+    ).toEqual({ auth: "none" });
   });
 
   it("says what it cannot use: another file, OAuth", () => {

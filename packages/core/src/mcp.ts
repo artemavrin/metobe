@@ -349,6 +349,9 @@ export const listChatServers = async (userId: string) => {
       /** The admin's words on what the service is for, told to the model. */
       description: r.description,
       headerName: r.config.headerName,
+      /** How to get the key, and where to read more. */
+      help: r.config.help,
+      helpUrl: r.config.helpUrl,
       id: r.id,
       /** Its tools' prefix in a chat (`<key>_<tool>`). */
       key: r.key,
@@ -410,6 +413,8 @@ export const listMyConnections = async (userId: string) => {
         : null,
     headerName: r.config.headerName,
     health: r.health,
+    help: r.config.help,
+    helpUrl: r.config.helpUrl,
     id: r.id,
     logo: r.logo,
     mode: r.credentialMode,

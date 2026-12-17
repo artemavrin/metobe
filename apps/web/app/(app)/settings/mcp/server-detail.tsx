@@ -43,6 +43,7 @@ import { useRouter } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
 
 import { BrandLogo } from "@/components/brand-logo";
+import { KeyHelp } from "@/components/key-help";
 import {
   OAuthWindowDialog,
   useOAuthWindow,
@@ -217,17 +218,24 @@ const PathKeyRow = ({
   return (
     <EditRow
       editor={
-        <InputGroup className="w-full">
-          <SecretInput
-            aria-label={t("pathKey")}
-            autoFocus
-            onChange={(e) => setSecret(e.target.value)}
-            placeholder={
-              credentials.saved ? t("secretKeep") : `${item.config.url}/…`
-            }
-            value={secret}
+        <div className="flex w-full flex-col gap-2">
+          <InputGroup className="w-full">
+            <SecretInput
+              aria-label={t("pathKey")}
+              autoFocus
+              onChange={(e) => setSecret(e.target.value)}
+              placeholder={
+                credentials.saved ? t("secretKeep") : `${item.config.url}/…`
+              }
+              value={secret}
+            />
+          </InputGroup>
+          <KeyHelp
+            help={item.config.help}
+            more={t("helpMore")}
+            url={item.config.helpUrl}
           />
-        </InputGroup>
+        </div>
       }
       hint={t("pathHint", { base: item.config.url })}
       label={t("pathKey")}

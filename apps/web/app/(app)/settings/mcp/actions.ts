@@ -172,6 +172,9 @@ export const createApi = async (input: {
       auth.data === "header"
         ? (spec.auth?.headerName ?? "X-API-Key")
         : undefined,
+    // How to get the key, when the description says how and a key is what the admin chose.
+    help: auth.data === "none" ? undefined : spec.auth?.help,
+    helpUrl: auth.data === "none" ? undefined : spec.auth?.helpUrl,
     queryName:
       auth.data === "query" ? (spec.auth?.queryName ?? "api_key") : undefined,
     specUrl: input.specUrl ?? undefined,
