@@ -1,3 +1,4 @@
+import { getSpec, specSummary } from "@metobe/core/api-specs";
 import {
   catalogCredentials,
   getCatalogItem,
@@ -28,10 +29,11 @@ const ServerPage = async ({
   if (!item || !user) {
     notFound();
   }
-  const [credentials, picked, users] = await Promise.all([
+  const [credentials, picked, users, spec] = await Promise.all([
     catalogCredentials(item),
     listCatalogAccess(item.id),
     listUsers(),
+    item.specId ? getSpec(item.specId) : null,
   ]);
   return (
     <SettingsPageFrame>
@@ -41,6 +43,7 @@ const ServerPage = async ({
         key={item.id}
         oauthFailed={oauth === "failed"}
         picked={picked}
+        spec={spec ? specSummary(spec, item.config.specUrl) : null}
         users={users}
       />
     </SettingsPageFrame>

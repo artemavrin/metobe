@@ -3,8 +3,10 @@ import { auth } from "@ai-sdk/mcp";
 import type {
   ApprovalPolicy,
   CatalogAccessMode,
+  CatalogConfig,
+  CatalogTool,
+  CatalogType,
   CredentialMode,
-  McpConfig,
 } from "@metobe/contracts/catalog";
 import type { ProxyMode } from "@metobe/contracts/models";
 import {
@@ -16,6 +18,10 @@ import {
 import type { CatalogItem } from "@metobe/db/schema/catalog";
 import { and, asc, eq, lt, sql } from "drizzle-orm";
 
+import { pathSecretOf } from "./api-call";
+import { forgetSpec } from "./api-specs";
+import type { ApiSpec } from "./api-specs";
+import { approvalsFor, catalogToolsOf, checkApi } from "./api-tools";
 import { configChanged } from "./config-bus";
 import { getDb } from "./db";
 import { checkServer, ownerFor, redirectTarget } from "./mcp";
@@ -32,9 +38,10 @@ import type { Owner } from "./secrets";
 
 export type { CatalogItem } from "@metobe/db/schema/catalog";
 
-// The admin's MCP catalog (ARCH §5.4, §8): a server is added by URL and auth, checked at once — its tools listed
-// on the spot — then narrowed (allowlist) and given a policy per tool. A per-user server is checked with the
-// admin's own connection, when there is one. Every change goes out as `config:changed`.
+// The admin's catalog (ARCH §5.4, §8, §17.8): an MCP server is added by URL and auth, checked at once — its tools
+// listed on the spot; an API, by its OpenAPI description — its operations are the tools. Then narrowed (allowlist)
+// and given a policy per tool. A per-user server is checked with the admin's own connection, when there is one.
+// Every change goes out as `config:changed`.
 
 export const listCatalog = () => {
   const { db } = getDb();
@@ -54,9 +61,13 @@ export const getCatalogItem = async (id: string) => {
 export const createCatalogItem = async (input: {
   key: string;
   title: string;
-  config: McpConfig;
+  config: CatalogConfig;
   credentialMode: CredentialMode;
   logo?: string | null;
+  type?: CatalogType;
+  specId?: string;
+  approvalPolicy?: ApprovalPolicy;
+  tools?: CatalogTool[];
 }) => {
   const { db } = getDb();
   const [item] = await db.insert(catalogItems).values(input).returning();
@@ -74,7 +85,7 @@ export const updateCatalogItem = async (
     description: string | null;
     instructions: string | null;
     logo: string | null;
-    config: McpConfig;
+    config: CatalogConfig;
     credentialMode: CredentialMode;
     enabled: boolean;
     allowedTools: string[] | null;
@@ -94,12 +105,60 @@ export const deleteCatalogItem = async (id: string) => {
     .select({ id: connections.id })
     .from(connections)
     .where(eq(connections.catalogId, id));
-  await db.delete(catalogItems).where(eq(catalogItems.id, id));
+  const [gone] = await db
+    .delete(catalogItems)
+    .where(eq(catalogItems.id, id))
+    .returning({ specId: catalogItems.specId });
   await removeSecrets({ id, type: "catalog_item" });
   await Promise.all(
     users.map((c) => removeSecrets({ id: c.id, type: "connection" }))
   );
+  if (gone?.specId) {
+    await forgetSpec(gone.specId);
+  }
   await configChanged({ catalogId: id });
+};
+
+/** An API's first description: its operations as the item's tools, reads free and everything else asking. */
+export const apiItemFields = (spec: ApiSpec) => ({
+  approvalPolicy: approvalsFor(spec.operations, null),
+  specId: spec.id,
+  tools: catalogToolsOf(spec.operations),
+});
+
+/**
+ * An API takes another description (a new version, by its link or a file): the admin's choices for the operations it
+ * keeps stay, a new operation is hidden until the admin opens it, a gone one is forgotten. The old description goes
+ * when no item uses it.
+ */
+export const setItemSpec = async (
+  item: CatalogItem,
+  spec: ApiSpec,
+  specUrl: string | null
+) => {
+  const names = new Set(item.tools.map((t) => t.name));
+  const kept = new Set(spec.operations.map((op) => op.name));
+  const { db } = getDb();
+  await db
+    .update(catalogItems)
+    .set({
+      allowedTools: item.allowedTools?.filter((n) => kept.has(n)) ?? null,
+      approvalPolicy: approvalsFor(spec.operations, {
+        names,
+        policy: item.approvalPolicy,
+      }),
+      config: {
+        ...item.config,
+        specUrl: specUrl ?? undefined,
+      },
+      specId: spec.id,
+      tools: catalogToolsOf(spec.operations),
+    })
+    .where(eq(catalogItems.id, item.id));
+  if (item.specId && item.specId !== spec.id) {
+    await forgetSpec(item.specId);
+  }
+  await configChanged({ catalogId: item.id });
 };
 
 /** The users picked for a server whose access is `selected`. */
@@ -157,8 +216,16 @@ const credentialOwner = async (
 };
 
 /**
- * A token (Bearer), a header's value or a password — shared by the admin, or a user's own for a per-user server. A
- * user's own login and password are kept together (each user has their login); a shared login lives in the config.
+ * A secret as it is kept, or null when it cannot be one: a key in the address is its part after the API's base (the
+ * whole address may be pasted); anything else as given.
+ */
+export const secretOf = (item: CatalogItem, value: string) =>
+  item.config.auth === "path" ? pathSecretOf(item.config.url, value) : value;
+
+/**
+ * A token (Bearer), a header's or a query parameter's value, a key in the address or a password — shared by the
+ * admin, or a user's own for a per-user server. A user's own login and password are kept together (each user has
+ * their login); a shared login lives in the config.
  */
 export const setCatalogToken = async (
   item: CatalogItem,
@@ -166,14 +233,18 @@ export const setCatalogToken = async (
   value: string,
   username?: string
 ) => {
+  const kept = secretOf(item, value);
+  if (kept === null) {
+    throw new Error("not a key in the API's address");
+  }
   const owner = await credentialOwner(item, userId, { create: true });
   if (!owner) {
     throw new Error("no owner for the credentials");
   }
   const secret =
     item.config.auth === "basic" && owner.type === "connection"
-      ? `${username ?? item.config.username ?? ""}:${value}`
-      : value;
+      ? `${username ?? item.config.username ?? ""}:${kept}`
+      : kept;
   await setSecret(owner, "token", secret, {
     password: item.config.auth === "basic",
   });
@@ -289,9 +360,12 @@ export const checkCatalogItem = async (
       tools: item.tools,
     };
   }
-  let result = await checkServer(item, owner, { returnTo, userId });
+  const api = item.type === "http_api";
+  let result = api
+    ? await checkApi(item, owner)
+    : await checkServer(item, owner, { returnTo, userId });
   // An address that moves on its own host (`/mcp` → `/mcp/`) is corrected once, then checked again.
-  if (result.health.state === "error") {
+  if (!api && result.health.state === "error") {
     const moved = await redirectTarget(item).catch(() => null);
     if (moved && moved !== item.config.url) {
       const config = { ...item.config, url: moved };
@@ -307,7 +381,8 @@ export const checkCatalogItem = async (
     .update(catalogItems)
     .set({
       health: result.health,
-      ...(result.health.state === "ok" ? { tools: result.tools } : {}),
+      // An API's operations come from its description, whatever the check found.
+      ...(result.health.state === "ok" || api ? { tools: result.tools } : {}),
     })
     .where(eq(catalogItems.id, item.id));
   if (owner.type === "connection") {
