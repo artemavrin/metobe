@@ -19,7 +19,7 @@ import { parse as parseYaml } from "yaml";
 // local references inlined. Tolerant: what cannot be used is left out with a warning for the admin, not refused.
 
 /** Bumped when the same description would compile differently. */
-export const COMPILER_VERSION = 1;
+export const COMPILER_VERSION = 2;
 
 /** More operations than this are left out. A big platform's description fits (Bitrix24's is over two thousand); the chat lends such tools on demand. */
 const MAX_OPERATIONS = 3000;
@@ -705,12 +705,37 @@ const authNoteOf = (
   return { auth: kind, help, helpUrl };
 };
 
-/** The way to sign in: the description's own note wins over what its security schemes say. */
+/**
+ * Services whose sign-in the description cannot say (OpenAPI has no scheme for a key in the address) and whose
+ * how-to the admin would otherwise look for: told by the API's address or title, unless the description has its own note.
+ */
+const knownNotes: {
+  match: (servers: string[], title: string) => boolean;
+  note: Pick<ApiAuthHint, "auth" | "help" | "helpUrl">;
+}[] = [
+  {
+    match: (servers, title) =>
+      /битрикс\s?24|bitrix\s?24/iu.test(title) ||
+      servers.some((url) => /(?:^|[./])bitrix24\.[a-z]+(?:\/|$|:)/iu.test(url)),
+    note: {
+      auth: "path",
+      help: "Нужен входящий вебхук Битрикс24. Откройте в Битрикс24 раздел «Разработчикам» → «Готовые сценарии» → «Другое» → «Входящий вебхук». В блоке «Настройка прав» отметьте нужные области (im, log, calendar, task, crm, disk, user, department) и нажмите «Создать». Скопируйте адрес из поля «Вебхук для вызова rest api» и уберите в конце имя метода: нужно всё до /rest/<ID>/<код>/ включительно. Вебхук работает с правами того, кто его создал. Если пункта «Входящий вебхук» нет, попросите администратора разрешить вам создавать вебхуки.",
+      helpUrl:
+        "https://apidocs.bitrix24.ru/local-integrations/local-webhooks.html",
+    },
+  },
+];
+
+/** The way to sign in: the description's own note wins over a known service's, and that over what its security schemes say. */
 const withAuthNote = (
   hint: ApiAuthHint | null,
-  info: Json
+  info: Json,
+  known: { servers: string[]; title: string }
 ): ApiAuthHint | null => {
-  const { auth, help, helpUrl } = authNoteOf(info);
+  const own = authNoteOf(info);
+  const service = knownNotes.find((x) => x.match(known.servers, known.title));
+  const { auth, help, helpUrl } =
+    own.auth || own.help ? own : { ...service?.note };
   if (!(auth || help || helpUrl)) {
     return hint;
   }
@@ -834,14 +859,16 @@ export const compileSpec = (parsed: unknown): CompiledSpec => {
     throw new SpecError("no_operations");
   }
   const info = isObject(doc.info) ? doc.info : {};
+  const servers = serversOf(doc);
+  const title =
+    typeof info.title === "string" && info.title.trim()
+      ? clip(info.title.trim(), 100)
+      : "API";
   return {
-    auth: withAuthNote(authOf(ctx, schemes), info),
+    auth: withAuthNote(authOf(ctx, schemes), info, { servers, title }),
     operations,
-    servers: serversOf(doc),
-    title:
-      typeof info.title === "string" && info.title.trim()
-        ? clip(info.title.trim(), 100)
-        : "API",
+    servers,
+    title,
     version:
       typeof info.version === "string" && info.version.trim()
         ? clip(info.version.trim(), 50)

@@ -329,6 +329,52 @@ describe("compileSpec", () => {
     ).toEqual({ auth: "none" });
   });
 
+  it("knows how to sign in to Bitrix24 by its address or title, unless the description says its own way", () => {
+    const paths = { "/a": { post: {} } };
+    const byServer = compileSpec({
+      info: { title: "x", version: "1" },
+      openapi: "3.1.0",
+      paths,
+      servers: [
+        {
+          url: "https://{portal}/rest",
+          variables: { portal: { default: "example.bitrix24.ru" } },
+        },
+      ],
+    });
+    expect(byServer.auth).toMatchObject({
+      auth: "path",
+      helpUrl:
+        "https://apidocs.bitrix24.ru/local-integrations/local-webhooks.html",
+    });
+    expect(byServer.auth?.help).toContain("Входящий вебхук");
+    const byTitle = compileSpec({
+      info: { title: "Битрикс24", version: "1" },
+      openapi: "3.1.0",
+      paths,
+    });
+    expect(byTitle.auth?.auth).toBe("path");
+    expect(
+      compileSpec({
+        info: {
+          title: "Битрикс24",
+          version: "1",
+          "x-metobe-auth": { help: "Own" },
+        },
+        openapi: "3.1.0",
+        paths,
+      }).auth
+    ).toEqual({ auth: "none", help: "Own" });
+    expect(
+      compileSpec({
+        info: { title: "x", version: "1" },
+        openapi: "3.1.0",
+        paths,
+        servers: [{ url: "https://notbitrix24.example.com" }],
+      }).auth
+    ).toEqual({ auth: "none" });
+  });
+
   it("says what it cannot use: another file, OAuth", () => {
     const spec = compileSpec({
       components: {
