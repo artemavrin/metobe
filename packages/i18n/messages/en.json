@@ -1371,6 +1371,7 @@
         "shared": "The admin sets the auth, every user works under it",
         "per_user": "Everyone enters their own — when they first mention the server in a chat with @; checks use your connection"
       },
+      "keyHelp": "How to get the key",
       "authKind": "Method",
       "headerName": "Header name",
       "token": "Token",

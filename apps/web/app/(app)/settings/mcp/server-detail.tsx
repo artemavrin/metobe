@@ -218,24 +218,17 @@ const PathKeyRow = ({
   return (
     <EditRow
       editor={
-        <div className="flex w-full flex-col gap-2">
-          <InputGroup className="w-full">
-            <SecretInput
-              aria-label={t("pathKey")}
-              autoFocus
-              onChange={(e) => setSecret(e.target.value)}
-              placeholder={
-                credentials.saved ? t("secretKeep") : `${item.config.url}/…`
-              }
-              value={secret}
-            />
-          </InputGroup>
-          <KeyHelp
-            help={item.config.help}
-            more={t("helpMore")}
-            url={item.config.helpUrl}
+        <InputGroup className="w-full">
+          <SecretInput
+            aria-label={t("pathKey")}
+            autoFocus
+            onChange={(e) => setSecret(e.target.value)}
+            placeholder={
+              credentials.saved ? t("secretKeep") : `${item.config.url}/…`
+            }
+            value={secret}
           />
-        </div>
+        </InputGroup>
       }
       hint={t("pathHint", { base: item.config.url })}
       label={t("pathKey")}
@@ -383,6 +376,23 @@ const CredentialRows = ({
   );
 };
 
+/** How to get the key, in the words of the API's description: for every way to sign in that takes a key, whoever enters it. */
+const KeyHelpRow = ({ config }: { config: CatalogItem["config"] }) => {
+  const t = useTranslations("connections.detail");
+  if (config.auth === "none" || config.auth === "oauth") {
+    return null;
+  }
+  if (!(config.help || config.helpUrl)) {
+    return null;
+  }
+  return (
+    <div className="flex flex-col gap-2 px-4 py-3">
+      <span className="font-medium">{t("keyHelp")}</span>
+      <KeyHelp help={config.help} more={t("helpMore")} url={config.helpUrl} />
+    </div>
+  );
+};
+
 /**
  * How the server signs in and whose credentials: the one account for everyone is set here — its token, header,
  * login or OAuth sign-in; with each user's own there is nothing to enter here but a header's name.
@@ -468,6 +478,7 @@ const AccessSection = ({
           key={`${auth}:${item.credentialMode}`}
           onSaved={() => runCheck()}
         />
+        <KeyHelpRow config={item.config} />
         {auth === "oauth" && shared && (
           <Row
             hint={oauthFailed ? t("oauthFailed") : t("oauthHint")}
