@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.6](https://github.com/artemavrin/metobe/compare/v0.11.5...v0.11.6) (2026-12-21)
+
+
+### Bug Fixes
+
+* **chat:** earlier questions' big call inputs are not sent again ([#155](https://github.com/artemavrin/metobe/issues/155)) ([53410a2](https://github.com/artemavrin/metobe/commit/53410a235c3404b55c34867b96983698621a4400))
+* **updater:** restore public schema on rollback ([9bb6ae5](https://github.com/artemavrin/metobe/commit/9bb6ae5b1f0b9deaadc0b0a54ef45ff5d0620648))
+
 ## [0.11.5](https://github.com/artemavrin/metobe/compare/v0.11.4...v0.11.5) (2026-11-24)
 
 
