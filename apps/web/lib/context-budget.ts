@@ -192,9 +192,39 @@ const withoutPastReasoning = (messages: ModelMessage[], asked: number) => {
 /** A past answer's result smaller than this stays: it costs little and may be the very fact asked about. */
 const PAST_MIN_TOKENS = 200;
 
+interface ToolCall {
+  type: "tool-call";
+  toolName: string;
+  input?: unknown;
+}
+
+const isCall = (part: unknown): part is ToolCall =>
+  typeof part === "object" &&
+  part !== null &&
+  (part as { type?: string }).type === "tool-call";
+
+const clearedInputNote = (name: string, tokens: number) =>
+  `[The input of this ${name} call (about ${tokens} tokens) was removed from this conversation to keep the context small.]`;
+
+/**
+ * A past call with a big input — the code `run_code` ran, a long 1С query — is told as an object with one note in its
+ * place (a provider wants the input an object). A call is cleared on its own size, so the same call is cleared the same
+ * way on every step: the cached prefix holds.
+ */
+const withoutPastInput = (part: ToolCall, keep: string[]): ToolCall => {
+  if (keep.includes(part.toolName)) {
+    return part;
+  }
+  const tokens = tokensOf((JSON.stringify(part.input) ?? "").length);
+  return tokens < PAST_MIN_TOKENS
+    ? part
+    : { ...part, input: { cleared: clearedInputNote(part.toolName, tokens) } };
+};
+
 /**
  * The answers to earlier questions keep their words and calls but not their tool results — the 1С tables, the pages,
- * the mail — nor their reasoning (below); after Claude Code's microcompact and the `clear_tool_uses` of Anthropic's API, applied at the edge of a
+ * the mail — nor the big inputs of their calls (the code run, the query written: in a long chat of code runs they
+ * weighed more than everything else, 250k tokens a step), nor their reasoning (below); after Claude Code's microcompact and the `clear_tool_uses` of Anthropic's API, applied at the edge of a
  * question rather than of the window: with a model priced per token, every step of every answer would pay again for
  * data of a question long answered (a chat of 0.6.0 sent 170k tokens a step, almost all of it old 1С results). The
  * model is told a result was there and how to get it again. The question asked now keeps its own results whole.
@@ -219,11 +249,13 @@ export const clearPastTurns = (
     return messages;
   }
   const cleared = mapParts(messages, (part, at) => {
-    if (
-      at.message >= asked ||
-      !isResult(part) ||
-      keep.includes(part.toolName)
-    ) {
+    if (at.message >= asked) {
+      return part;
+    }
+    if (isCall(part)) {
+      return withoutPastInput(part, keep);
+    }
+    if (!isResult(part) || keep.includes(part.toolName)) {
       return part;
     }
     const text = textOfResult(part);
