@@ -235,6 +235,20 @@ describe("a provider's «does not fit» error", () => {
   });
 });
 
+const code = (id: string, tokens: number, name = "run_code"): ModelMessage => ({
+  content: [
+    {
+      input: { code: big(tokens) },
+      toolCallId: id,
+      toolName: name,
+      type: "tool-call",
+    },
+  ],
+  role: "assistant",
+});
+const inputs = (ms: ModelMessage[]) =>
+  calls(ms).map((c) => (c as { input: unknown }).input);
+
 describe("the answers to earlier questions", () => {
   const KEEP = ["find_tools", "ask_user"];
   const past = [
@@ -259,6 +273,53 @@ describe("the answers to earlier questions", () => {
     expect(sent).toHaveLength(past.length);
     expect(sent[1]).toBe(past[1]);
     expect(sent[3]).toBe(past[3]);
+  });
+
+  describe("the big inputs of their calls", () => {
+    it("are taken out of the earlier questions, as an object with a note; the question asked now keeps its own", () => {
+      const history = [
+        user("вопрос 0"),
+        code("c0", 3000),
+        result("c0", 10),
+        answer("ответ 0"),
+        user("вопрос 1"),
+        code("c1", 3000),
+        result("c1", 10),
+      ];
+      const [old, now] = inputs(clearPastTurns(history, { keep: KEEP }));
+      expect(old).toEqual({
+        cleared: expect.stringContaining("The input of this run_code call"),
+      });
+      expect(now).toEqual({ code: big(3000) });
+    });
+
+    it("stay when small, or when the call finds tools or asks the user", () => {
+      const history = [
+        user("вопрос 0"),
+        code("c0", 50),
+        code("f0", 3000, "find_tools"),
+        code("a0", 3000, "ask_user"),
+        answer("ответ 0"),
+        user("вопрос 1"),
+      ];
+      expect(clearPastTurns(history, { keep: KEEP })).toBe(history);
+    });
+
+    it("give every step of an answer the same history before it", () => {
+      const past2 = [
+        user("вопрос 0"),
+        code("c0", 3000),
+        result("c0", 10),
+        answer("ответ 0"),
+        user("вопрос 1"),
+      ];
+      const first = clearPastTurns(past2, { keep: KEEP });
+      const later = clearPastTurns(
+        [...past2, code("c1", 3000), result("c1", 10)],
+        { keep: KEEP }
+      );
+      expect(later.slice(0, first.length)).toEqual(first);
+    });
   });
 
   it("keep the found tools, the user's answers and what is too small to matter", () => {
