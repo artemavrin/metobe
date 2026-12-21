@@ -232,13 +232,18 @@
       "cardOpen": "{count} open",
       "peekGone": "The card is gone",
       "peekLoading": "Loading…",
-      "peekLast": "Last contact: {date}"
+      "peekLast": "Last contact: {date}",
+      "key": "Key",
+      "pathKey": "Address with the key",
+      "pathHint": "Starts with {base}",
+      "helpMore": "How to get the key",
+      "pathInvalid": "The address must start with {base}"
     },
     "add": {
       "label": "Add",
       "files": "Files",
       "skills": "Skills",
-      "mcp": "MCP servers",
+      "mcp": "MCP and APIs",
       "noServers": "No servers available",
       "noSkills": "No skills yet"
     },
@@ -873,8 +878,8 @@
         "hint": "Your accounts to servers with tools"
       },
       "mcp": {
-        "label": "MCP servers",
-        "hint": "Servers with tools for the whole organization"
+        "label": "MCP and APIs",
+        "hint": "Servers and APIs with tools for the whole organization"
       },
       "skills": {
         "label": "Skills",
@@ -1281,12 +1286,12 @@
     }
   },
   "connections": {
-    "title": "MCP servers",
-    "meta": "Servers whose tools the model gets in a chat",
-    "add": "Add a server",
+    "title": "MCP and APIs",
+    "meta": "MCP servers and APIs whose tools the model gets in chat",
+    "add": "Add",
     "empty": {
-      "title": "No MCP servers",
-      "text": "Connect a server and its tools will reach the model in chat."
+      "title": "No servers",
+      "text": "Add an MCP server or an API: its tools reach the model in chat."
     },
     "status": {
       "ok": "{count, plural, one {# tool} other {# tools}}",
@@ -1300,17 +1305,36 @@
       "bearer": "Token",
       "header": "Header",
       "basic": "Login and password",
-      "oauth": "OAuth"
+      "oauth": "OAuth",
+      "query": "Key in a parameter",
+      "path": "Key in the address"
     },
     "new": {
-      "title": "New MCP server",
+      "title": "New server",
       "name": "Name",
       "namePlaceholder": "GitHub",
       "url": "Address",
       "urlHint": "The MCP server's HTTP address, e.g. https://example.com/mcp",
       "auth": "Authentication",
       "create": "Add",
-      "invalid": "Check the name and the address"
+      "invalid": "Check the name and the address",
+      "types": {
+        "mcp": "MCP server",
+        "http_api": "API by OpenAPI description"
+      },
+      "api": {
+        "spec": "OpenAPI description",
+        "specHint": "A link to the description in JSON or YAML (OpenAPI 3 or Swagger 2), or a file from your computer",
+        "load": "Load",
+        "file": "Choose a file",
+        "change": "Another description",
+        "operations": "{count, plural, one {# operation} other {# operations}}",
+        "url": "API address",
+        "urlHint": "Operation paths are added to it, e.g. https://api.example.com/v1",
+        "authHint": "As the description says; you can change it",
+        "helpMore": "How to get the key",
+        "invalid": "Check the name and the API address"
+      }
     },
     "detail": {
       "name": "Name",
@@ -1347,6 +1371,7 @@
         "shared": "The admin sets the auth, every user works under it",
         "per_user": "Everyone enters their own — when they first mention the server in a chat with @; checks use your connection"
       },
+      "keyHelp": "How to get the key",
       "authKind": "Method",
       "headerName": "Header name",
       "token": "Token",
@@ -1405,7 +1430,47 @@
       "headerNameInvalid": "That header name won't do: Latin letters, digits and hyphens",
       "usernameMissing": "Enter the login",
       "usernameInvalid": "A login cannot contain a colon",
-      "passwordMissing": "Enter the password"
+      "passwordMissing": "Enter the password",
+      "apiUrl": "API address",
+      "apiUrlHint": "Operation paths are added to it",
+      "spec": "OpenAPI description",
+      "specHint": "New operations from an updated description are turned off: turn on the ones you need in the operations list",
+      "specRefresh": "Update",
+      "specReplace": "Replace",
+      "specReplaceTitle": "Another description",
+      "specReplaceText": "Auto, Ask and Never stay with the operations of the same names.",
+      "specFile": "from a file",
+      "specWarnings": "{count, plural, one {# note} other {# notes}}",
+      "query": "Parameter",
+      "queryName": "Parameter name",
+      "queryValue": "Parameter value",
+      "queryNameMissing": "Enter the parameter name",
+      "queryNameInvalid": "This name will not work: Latin letters, digits and _ . - [ ]",
+      "pathKey": "Address with the key",
+      "pathHint": "The address starts with {base}. You can paste it whole",
+      "helpMore": "How to get the key",
+      "pathInvalid": "The address must start with {base}",
+      "operations": "Operations"
+    },
+    "types": {
+      "mcp": "MCP server",
+      "http_api": "API"
+    },
+    "specErrors": {
+      "fetch": "Could not download the description from the link",
+      "too_big": "The description is larger than 10 MB",
+      "parse": "The file cannot be read as JSON or YAML",
+      "not_openapi": "This is not an OpenAPI or Swagger description",
+      "no_operations": "The description has no operations that can be called"
+    },
+    "specWarnings": {
+      "external_ref": "A reference to another file was not read: {where}",
+      "broken_ref": "A reference leads nowhere: {where}",
+      "skipped_body": "Skipped an operation that takes a file: {where}",
+      "skipped_cookie": "Skipped an operation that needs a cookie: {where}",
+      "oauth": "Signing in to the API with OAuth is not supported here: use an access token",
+      "too_many": "More than 3000 operations; the rest were not added",
+      "trimmed_schema": "The operation input is too large and was shortened: {where}"
     }
   },
   "proxies": {
@@ -1759,7 +1824,7 @@
       "title": "Nothing to connect yet",
       "text": "When the admin adds a server with personal credentials, it shows up here.",
       "textAdmin": "Add a server to the catalog with each user's own credentials — it shows up here for everyone who may use it.",
-      "catalog": "Open MCP servers"
+      "catalog": "Open MCP and APIs"
     },
     "account": "Your account",
     "connect": "Connect",
@@ -1803,7 +1868,8 @@
       "passwordMissing": "Enter the password",
       "valueMissing": "Enter the value",
       "refused": "The server refused — check the credentials",
-      "failed": "Could not check: the server did not answer"
+      "failed": "Could not check: the server did not answer",
+      "pathInvalid": "The address must start with {base}"
     },
     "leave": {
       "section": "Disconnecting",
@@ -1817,7 +1883,9 @@
     "alert": {
       "needs_reauth": "The {server} sign-in expired — sign in again",
       "error": "The server refused your credentials"
-    }
+    },
+    "key": "Key",
+    "pathKey": "Address with the key"
   },
   "webSearch": {
     "title": "Web search",
@@ -2779,6 +2847,10 @@
       "sandboxSettings": {
         "title": "The sandbox is set up in Settings",
         "text": "In Settings → Sandbox it can be turned off, its limits changed — sandboxes in total and per person, memory, run time, file size — and a stuck sandbox shut down. Limits apply without a restart; .env now holds only the defaults. The sandbox can also be given the internet there: by default it has no network."
+      },
+      "apiByDescription": {
+        "title": "APIs by OpenAPI description",
+        "text": "In Settings → MCP and APIs you can add any API by its OpenAPI or Swagger description, by link or as a file. Each operation becomes a model tool: reads run without confirmation, everything else asks first. The key is one for everyone or each user’s own, including a key in the address, as with incoming webhooks."
       }
     },
     "demo": {

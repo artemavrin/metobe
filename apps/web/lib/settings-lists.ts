@@ -223,7 +223,7 @@ const usersList = async (): Promise<SettingsList> => {
   };
 };
 
-/** The admin's catalog of MCP servers by name; each with its tools count, or that it wants a sign-in, or fails. */
+/** The admin's catalog of MCP servers and APIs by name; each with its tools count, or that it wants a sign-in, or fails. */
 const mcpList = async (): Promise<SettingsList> => {
   const [rows, t] = await Promise.all([
     listCatalog(),
@@ -232,7 +232,11 @@ const mcpList = async (): Promise<SettingsList> => {
   return {
     add: { href: "/settings/mcp/new", label: t("add") },
     entries: rows.map((x) => {
-      const auth = t(`auth.${x.config.auth}`);
+      // An API says so before how it signs in; an MCP server is the usual case.
+      const auth =
+        x.type === "http_api"
+          ? `${t("types.http_api")} · ${t(`auth.${x.config.auth}`)}`
+          : t(`auth.${x.config.auth}`);
       const h = x.health;
       let state: ListEntry["state"] = "unchecked";
       let sub = `${auth} · ${t("status.unchecked")}`;

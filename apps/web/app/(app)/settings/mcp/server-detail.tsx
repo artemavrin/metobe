@@ -1,10 +1,11 @@
 "use client";
 
+import type { ApiSpecSummary } from "@metobe/contracts/api-specs";
 import {
   CATALOG_INSTRUCTIONS_MAX,
+  authKindsOf,
   catalogAccessModes,
   credentialModes,
-  mcpAuthKinds,
   mcpTransports,
   toolApprovals,
 } from "@metobe/contracts/catalog";
@@ -42,6 +43,7 @@ import { useRouter } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
 
 import { BrandLogo } from "@/components/brand-logo";
+import { KeyHelp } from "@/components/key-help";
 import {
   OAuthWindowDialog,
   useOAuthWindow,
@@ -53,6 +55,7 @@ import {
   check,
   remove,
   rename,
+  replaceSpec,
   setDescription,
   setInstructions,
   setAccess,
@@ -64,6 +67,7 @@ import {
   signOut,
   setToken,
 } from "./actions";
+import { SpecLine, SpecPicker } from "./spec-picker";
 
 const NO_AUTOFILL = {
   autoComplete: "off",
@@ -82,9 +86,178 @@ const DOT: Record<PillState, string> = {
   unchecked: "bg-muted-foreground/40",
 };
 
+/** «Не задан»: no value saved yet. */
+const NotSet = () => {
+  const t = useTranslations("connections.detail");
+  return (
+    <span className="text-muted-foreground font-sans text-sm">
+      {t("notSet")}
+    </span>
+  );
+};
+
+const NAMED = {
+  header: {
+    invalid: "headerNameInvalid",
+    label: "header",
+    missing: "headerNameMissing",
+    name: "headerName",
+    placeholder: "X-API-Key",
+    value: "headerValue",
+  },
+  query: {
+    invalid: "queryNameInvalid",
+    label: "query",
+    missing: "queryNameMissing",
+    name: "queryName",
+    placeholder: "api_key",
+    value: "queryValue",
+  },
+} as const;
+
 /**
- * The credentials' rows: the one account for everyone — its token, header or login — and a header's name, which is
- * the server's own even when each user enters their value.
+ * A key under a name — a header's or a query parameter's. The name belongs to the server; its value is the account —
+ * here only the one for everyone.
+ */
+const NamedKeyRow = ({
+  item,
+  credentials,
+  onSaved,
+  place,
+}: {
+  item: CatalogItem;
+  credentials: CatalogCredentials;
+  onSaved: () => void;
+  place: keyof typeof NAMED;
+}) => {
+  const t = useTranslations("connections.detail");
+  const words = NAMED[place];
+  const current = item.config[words.name];
+  const [name, setName] = useState(current ?? "");
+  const [secret, setSecret] = useState("");
+  const shared = item.credentialMode === "shared";
+  return (
+    <EditRow
+      editor={
+        <>
+          <Input
+            {...NO_AUTOFILL}
+            aria-label={t(words.name)}
+            autoFocus
+            className="w-full font-mono sm:w-48"
+            onChange={(e) => setName(e.target.value)}
+            placeholder={words.placeholder}
+            value={name}
+          />
+          {shared && (
+            <InputGroup className="w-full sm:w-56">
+              <SecretInput
+                aria-label={t(words.value)}
+                onChange={(e) => setSecret(e.target.value)}
+                placeholder={
+                  credentials.saved ? t("secretKeep") : t(words.value)
+                }
+                value={secret}
+              />
+            </InputGroup>
+          )}
+        </>
+      }
+      label={t(words.label)}
+      onSave={async () => {
+        const next = name.trim();
+        if (!next) {
+          return t(words.missing);
+        }
+        if (shared && !secret.trim() && !credentials.saved) {
+          return t("valueMissing");
+        }
+        if (next !== current) {
+          const renamed = await setServer(
+            item.id,
+            place === "header" ? { headerName: next } : { queryName: next }
+          );
+          if (!renamed.ok) {
+            return t(words.invalid);
+          }
+        }
+        if (shared && secret.trim()) {
+          await setToken(item.id, secret);
+          setSecret("");
+        }
+        onSaved();
+        return null;
+      }}
+      value={
+        <span className="font-mono text-sm">
+          {current}
+          {shared && (
+            <>
+              {" · "}
+              {credentials.hint ?? <NotSet />}
+            </>
+          )}
+        </span>
+      }
+    />
+  );
+};
+
+/** A key in the address: a webhook's address as the service shows it may be pasted whole — only its part after the base is kept. */
+const PathKeyRow = ({
+  item,
+  credentials,
+  onSaved,
+}: {
+  item: CatalogItem;
+  credentials: CatalogCredentials;
+  onSaved: () => void;
+}) => {
+  const t = useTranslations("connections.detail");
+  const [secret, setSecret] = useState("");
+  return (
+    <EditRow
+      editor={
+        <InputGroup className="w-full">
+          <SecretInput
+            aria-label={t("pathKey")}
+            autoFocus
+            onChange={(e) => setSecret(e.target.value)}
+            placeholder={
+              credentials.saved ? t("secretKeep") : `${item.config.url}/…`
+            }
+            value={secret}
+          />
+        </InputGroup>
+      }
+      hint={t("pathHint", { base: item.config.url })}
+      label={t("pathKey")}
+      onSave={async () => {
+        if (!secret.trim()) {
+          return credentials.saved ? null : t("valueMissing");
+        }
+        const saved = await setToken(item.id, secret);
+        if (!saved.ok) {
+          return t("pathInvalid", { base: item.config.url });
+        }
+        setSecret("");
+        onSaved();
+        return null;
+      }}
+      value={
+        credentials.hint ? (
+          <span className="font-mono text-sm">{credentials.hint}</span>
+        ) : (
+          <NotSet />
+        )
+      }
+    />
+  );
+};
+
+/**
+ * The credentials' rows: the one account for everyone — its token, header, parameter, key in the address or login —
+ * and a header's or parameter's name, which is the server's own even when each user enters their value.
  */
 const CredentialRows = ({
   item,
@@ -97,16 +270,10 @@ const CredentialRows = ({
   onSaved: () => void;
 }) => {
   const t = useTranslations("connections.detail");
-  const [headerName, setHeaderName] = useState(item.config.headerName ?? "");
   const [username, setUsername] = useState(credentials.username);
   const [secret, setSecret] = useState("");
   const { auth } = item.config;
   const shared = item.credentialMode === "shared";
-  const notSet = (
-    <span className="text-muted-foreground font-sans text-sm">
-      {t("notSet")}
-    </span>
-  );
   return (
     <>
       {auth === "bearer" && shared && (
@@ -136,73 +303,21 @@ const CredentialRows = ({
             credentials.hint ? (
               <span className="font-mono text-sm">{credentials.hint}</span>
             ) : (
-              notSet
+              <NotSet />
             )
           }
         />
       )}
-      {auth === "header" && (
-        // The header's name belongs to the server; its value is the account — here only the one for everyone.
-        <EditRow
-          editor={
-            <>
-              <Input
-                {...NO_AUTOFILL}
-                aria-label={t("headerName")}
-                autoFocus
-                className="w-full font-mono sm:w-48"
-                onChange={(e) => setHeaderName(e.target.value)}
-                placeholder="X-API-Key"
-                value={headerName}
-              />
-              {shared && (
-                <InputGroup className="w-full sm:w-56">
-                  <SecretInput
-                    aria-label={t("headerValue")}
-                    onChange={(e) => setSecret(e.target.value)}
-                    placeholder={
-                      credentials.saved ? t("secretKeep") : t("headerValue")
-                    }
-                    value={secret}
-                  />
-                </InputGroup>
-              )}
-            </>
-          }
-          label={t("header")}
-          onSave={async () => {
-            const name = headerName.trim();
-            if (!name) {
-              return t("headerNameMissing");
-            }
-            if (shared && !secret.trim() && !credentials.saved) {
-              return t("valueMissing");
-            }
-            if (name !== item.config.headerName) {
-              const renamed = await setServer(item.id, { headerName: name });
-              if (!renamed.ok) {
-                return t("headerNameInvalid");
-              }
-            }
-            if (shared && secret.trim()) {
-              await setToken(item.id, secret);
-              setSecret("");
-            }
-            onSaved();
-            return null;
-          }}
-          value={
-            <span className="font-mono text-sm">
-              {item.config.headerName}
-              {shared && (
-                <>
-                  {" · "}
-                  {credentials.hint ?? notSet}
-                </>
-              )}
-            </span>
-          }
+      {(auth === "header" || auth === "query") && (
+        <NamedKeyRow
+          credentials={credentials}
+          item={item}
+          onSaved={onSaved}
+          place={auth}
         />
+      )}
+      {auth === "path" && shared && (
+        <PathKeyRow credentials={credentials} item={item} onSaved={onSaved} />
       )}
       {auth === "basic" && shared && (
         <EditRow
@@ -252,12 +367,29 @@ const CredentialRows = ({
                 {credentials.username} · ••••••
               </span>
             ) : (
-              notSet
+              <NotSet />
             )
           }
         />
       )}
     </>
+  );
+};
+
+/** How to get the key, in the words of the API's description: for every way to sign in that takes a key, whoever enters it. */
+const KeyHelpRow = ({ config }: { config: CatalogItem["config"] }) => {
+  const t = useTranslations("connections.detail");
+  if (config.auth === "none" || config.auth === "oauth") {
+    return null;
+  }
+  if (!(config.help || config.helpUrl)) {
+    return null;
+  }
+  return (
+    <div className="flex flex-col gap-2 px-4 py-3">
+      <span className="font-medium">{t("keyHelp")}</span>
+      <KeyHelp help={config.help} more={t("helpMore")} url={config.helpUrl} />
+    </div>
   );
 };
 
@@ -297,6 +429,9 @@ const AccessSection = ({
                   ...(v === "header" && !item.config.headerName
                     ? { headerName: "X-API-Key" }
                     : {}),
+                  ...(v === "query" && !item.config.queryName
+                    ? { queryName: "api_key" }
+                    : {}),
                 });
               })
             }
@@ -306,7 +441,7 @@ const AccessSection = ({
               <SelectValue>{ta(auth)}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              {mcpAuthKinds.map((x) => (
+              {authKindsOf(item.type).map((x) => (
                 <SelectItem key={x} value={x}>
                   {ta(x)}
                 </SelectItem>
@@ -343,6 +478,7 @@ const AccessSection = ({
           key={`${auth}:${item.credentialMode}`}
           onSaved={() => runCheck()}
         />
+        <KeyHelpRow config={item.config} />
         {auth === "oauth" && shared && (
           <Row
             hint={oauthFailed ? t("oauthFailed") : t("oauthHint")}
@@ -412,7 +548,7 @@ const ToolsSection = ({ item }: { item: CatalogItem }) => {
   return (
     <Section
       meta={item.tools.length > 0 ? item.tools.length : undefined}
-      title={t("tools")}
+      title={item.type === "http_api" ? t("operations") : t("tools")}
     >
       {item.tools.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t("toolsEmpty")}</p>
@@ -691,27 +827,175 @@ const LogoPicker = ({ item }: { item: CatalogItem }) => {
 };
 
 /**
- * One MCP server of the catalog (M4): its state and check up top, then the server, who signs in and how, and the
- * tools it gave at the last check — each with its policy: the model calls it, asks first, or never sees it.
+ * An API's description: what it is and where it came from — refreshed by its link, or replaced by another link or a
+ * file. The admin's choices stay with the operations of the same names; new ones come turned off.
+ */
+const SpecRow = ({
+  item,
+  spec,
+}: {
+  item: CatalogItem;
+  /** Null for an MCP server: it has no description. */
+  spec: ApiSpecSummary | null;
+}) => {
+  const t = useTranslations("connections.detail");
+  const te = useTranslations("connections.specErrors");
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const { specUrl } = item.config;
+  if (!spec) {
+    return null;
+  }
+  const take = (next: Parameters<typeof replaceSpec>[1]) =>
+    start(async () => {
+      setError(null);
+      const result = await replaceSpec(item.id, next);
+      if (result.ok) {
+        setOpen(false);
+      } else {
+        setError(te(result.error));
+      }
+    });
+  return (
+    <Row hint={error ?? t("specHint")} label={t("spec")}>
+      <div className="flex w-full min-w-0 flex-col gap-2 md:w-96">
+        <SpecLine spec={spec} />
+        <span
+          className="text-muted-foreground truncate font-mono text-xs"
+          title={specUrl}
+        >
+          {specUrl ?? t("specFile")}
+        </span>
+        <div className="flex flex-wrap gap-2">
+          {specUrl && (
+            <Button
+              disabled={pending}
+              onClick={() => take("refresh")}
+              size="sm"
+              variant="outline"
+            >
+              {pending ? <Spinner /> : <RefreshCw />}
+              {t("specRefresh")}
+            </Button>
+          )}
+          <Dialog onOpenChange={setOpen} open={open}>
+            <DialogTrigger
+              render={<Button disabled={pending} size="sm" variant="outline" />}
+            >
+              {t("specReplace")}
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-lg">
+              <DialogHeader>
+                <DialogTitle>{t("specReplaceTitle")}</DialogTitle>
+                <DialogDescription>{t("specReplaceText")}</DialogDescription>
+              </DialogHeader>
+              <SpecPicker
+                initialUrl={specUrl ?? ""}
+                onLoaded={(loaded) =>
+                  take({ specId: loaded.spec.id, specUrl: loaded.specUrl })
+                }
+              />
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>
+    </Row>
+  );
+};
+
+/** The server's address; an API's is its base, every method goes under it. One the server does not take goes back. */
+const UrlRow = ({ item }: { item: CatalogItem }) => {
+  const t = useTranslations("connections.detail");
+  const api = item.type === "http_api";
+  const [url, setUrl] = useState(item.config.url);
+  const [, startChange] = useTransition();
+  return (
+    <Row
+      hint={api ? t("apiUrlHint") : undefined}
+      label={api ? t("apiUrl") : t("url")}
+    >
+      <Input
+        {...NO_AUTOFILL}
+        className="w-full font-mono md:w-96"
+        onBlur={() => {
+          if (url.trim() !== item.config.url) {
+            startChange(async () => {
+              const result = await setServer(item.id, {
+                url: url.trim(),
+              });
+              if (!result.ok) {
+                setUrl(item.config.url);
+              }
+            });
+          }
+        }}
+        onChange={(e) => setUrl(e.target.value)}
+        value={url}
+      />
+    </Row>
+  );
+};
+
+/** How an MCP server is spoken to: Streamable HTTP or SSE. An API has nothing to choose. */
+const TransportRow = ({ item }: { item: CatalogItem }) => {
+  const t = useTranslations("connections.detail");
+  const [, startChange] = useTransition();
+  if (item.type !== "mcp") {
+    return null;
+  }
+  return (
+    <Row hint={t("transportHint")} label={t("transport")}>
+      <Select
+        onValueChange={(v) =>
+          startChange(async () => {
+            await setServer(item.id, { transport: String(v) });
+          })
+        }
+        value={item.config.transport ?? "http"}
+      >
+        <SelectTrigger className="w-full md:w-48">
+          <SelectValue>
+            {item.config.transport === "sse" ? "SSE" : "Streamable HTTP"}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {mcpTransports.map((x) => (
+            <SelectItem key={x} value={x}>
+              {x === "http" ? "Streamable HTTP" : "SSE"}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Row>
+  );
+};
+
+/**
+ * One MCP server or API of the catalog (M4, ARCH §17.8): its state and check up top, then the server, who signs in
+ * and how, and its tools — an MCP server's from the last check, an API's from its description — each with its policy:
+ * the model calls it, asks first, or never sees it.
  */
 export const ServerDetail = ({
   item,
   credentials,
   oauthFailed,
   picked,
+  spec,
   users,
 }: {
   item: CatalogItem;
   credentials: CatalogCredentials;
   oauthFailed: boolean;
   picked: string[];
+  /** An API's description; null for an MCP server. */
+  spec: ApiSpecSummary | null;
   users: { id: string; name: string; email: string }[];
 }) => {
   const t = useTranslations("connections.detail");
   const tt = useTranslations("connections.status");
   const router = useRouter();
   const [name, setName] = useState(item.title);
-  const [url, setUrl] = useState(item.config.url);
   const [about, setAbout] = useState(item.description ?? "");
   const [howTo, setHowTo] = useState(item.instructions ?? "");
   const [checking, startCheck] = useTransition();
@@ -824,26 +1108,8 @@ export const ServerDetail = ({
 
       <Section title={t("server")}>
         <Rows>
-          <Row label={t("url")}>
-            <Input
-              {...NO_AUTOFILL}
-              className="w-full font-mono md:w-96"
-              onBlur={() => {
-                if (url.trim() !== item.config.url) {
-                  startChange(async () => {
-                    const result = await setServer(item.id, {
-                      url: url.trim(),
-                    });
-                    if (!result.ok) {
-                      setUrl(item.config.url);
-                    }
-                  });
-                }
-              }}
-              onChange={(e) => setUrl(e.target.value)}
-              value={url}
-            />
-          </Row>
+          <UrlRow item={item} />
+          <SpecRow item={item} spec={spec} />
           <Row hint={t("descriptionHint")} label={t("description")}>
             <Textarea
               aria-label={t("description")}
@@ -878,29 +1144,7 @@ export const ServerDetail = ({
               value={howTo}
             />
           </Row>
-          <Row hint={t("transportHint")} label={t("transport")}>
-            <Select
-              onValueChange={(v) =>
-                startChange(async () => {
-                  await setServer(item.id, { transport: String(v) });
-                })
-              }
-              value={item.config.transport}
-            >
-              <SelectTrigger className="w-full md:w-48">
-                <SelectValue>
-                  {item.config.transport === "http" ? "Streamable HTTP" : "SSE"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {mcpTransports.map((x) => (
-                  <SelectItem key={x} value={x}>
-                    {x === "http" ? "Streamable HTTP" : "SSE"}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Row>
+          <TransportRow item={item} />
           <Row hint={t("prefixHint")} label={t("prefix")}>
             <code className="text-muted-foreground font-mono text-sm">
               {item.key}_…

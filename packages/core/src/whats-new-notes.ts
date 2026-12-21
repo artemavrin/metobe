@@ -22,6 +22,13 @@ export const MAX_FEATURED = 6;
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    admin: ["apiByDescription"],
+    date: "2026-12-17",
+    featured: [],
+    more: [],
+    version: "0.11.6",
+  },
+  {
     admin: ["sandboxSettings"],
     date: "2026-11-21",
     featured: [],

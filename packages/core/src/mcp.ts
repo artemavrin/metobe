@@ -11,6 +11,7 @@ import type { CatalogItem } from "@metobe/db/schema/catalog";
 import type { ToolSet } from "ai";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 
+import { apiTools } from "./api-tools";
 import { onConfigChange } from "./config-bus";
 import { getDb } from "./db";
 import { StoredOAuth } from "./mcp-oauth";
@@ -107,7 +108,7 @@ export const openClient = async (
       ),
       headers: await headersFor(item, owner),
       redirect: "error",
-      type: item.config.transport,
+      type: item.config.transport ?? "http",
       url: item.config.url,
     },
   });
@@ -343,13 +344,19 @@ export const listChatServers = async (userId: string) => {
     }
     return {
       auth: r.config.auth,
+      /** For a key in the address: the API's base, which the pasted address starts with. */
+      base: r.config.auth === "path" ? r.config.url : undefined,
       /** The admin's words on what the service is for, told to the model. */
       description: r.description,
       headerName: r.config.headerName,
+      /** How to get the key, and where to read more. */
+      help: r.config.help,
+      helpUrl: r.config.helpUrl,
       id: r.id,
       /** Its tools' prefix in a chat (`<key>_<tool>`). */
       key: r.key,
       logo: r.logo,
+      queryName: r.config.queryName,
       /** `self` — the user signs in with their own credentials (from the chat); `admin` — only the admin can. */
       signIn,
       title: r.title,
@@ -393,6 +400,7 @@ export const listMyConnections = async (userId: string) => {
     .orderBy(asc(catalogItems.title));
   return rows.map((r) => ({
     auth: r.config.auth,
+    base: r.config.auth === "path" ? r.config.url : undefined,
     // A left join gives a row of nulls when the user has not connected.
     connection:
       r.credentialMode === "per_user" && r.connection?.status
@@ -405,9 +413,12 @@ export const listMyConnections = async (userId: string) => {
         : null,
     headerName: r.config.headerName,
     health: r.health,
+    help: r.config.help,
+    helpUrl: r.config.helpUrl,
     id: r.id,
     logo: r.logo,
     mode: r.credentialMode,
+    queryName: r.config.queryName,
     title: r.title,
     toolCount: r.tools.length,
   }));
@@ -425,10 +436,38 @@ export interface ServerTools {
   tools: ToolSet;
 }
 
+/** A server's tools as a chat gets them: `<key>_<name>`, narrowed by the allowlist, `deny` hidden, `ask` waiting. */
+const narrowed = (
+  item: CatalogItem,
+  tools: ToolSet,
+  wrap: (tool: ToolSet[string], name: string) => ToolSet[string] = (t) => t
+): ToolSet => {
+  const allowed = item.allowedTools ? new Set(item.allowedTools) : null;
+  const set: ToolSet = {};
+  for (const [name, tool] of Object.entries(tools)) {
+    const approval = item.approvalPolicy[name] ?? "auto";
+    if (approval === "deny" || (allowed && !allowed.has(name))) {
+      continue;
+    }
+    // The tool as it is, with our answer to «ask first?» (a Tool of the same shape).
+    set[`${item.key}_${name}`] = {
+      ...wrap(tool, name),
+      needsApproval: approval === "ask",
+    } as ToolSet[string];
+  }
+  return set;
+};
+
+/** A key an API refused in a chat: a user's own connection stops working, a shared one wants the admin. */
+const refusedBy = (owner: Owner) => (error: Error) =>
+  owner.type === "connection"
+    ? noteConnection(owner, error)
+    : markUnauthorized(owner, error);
+
 /**
- * The MCP tools a user's chat gets, server by server: the servers the chat mentions that the user may use and can
- * open, each tool as `<key>_<name>`. The allowlist narrows, `deny` hides, `ask` needs the user's yes. A server that
- * fails is left out of this answer, not the chat.
+ * The tools a user's chat gets, server by server: the servers and APIs the chat mentions that the user may use and
+ * can open, each tool as `<key>_<name>`. The allowlist narrows, `deny` hides, `ask` needs the user's yes. A server
+ * that fails is left out of this answer, not the chat.
  */
 export const toolsForUser = async (
   userId: string,
@@ -449,29 +488,24 @@ export const toolsForUser = async (
         return null;
       }
       try {
-        const client = await clientFor(item, owner);
-        // A client a change to its server closed since the last chat: the cache gives it once, this chat reopens.
-        const tools = await (client.tools() as Promise<ToolSet>).catch(
-          (error: unknown) => {
-            if (!isClosedClient(error)) {
-              throw error;
+        let set: ToolSet;
+        if (item.type === "http_api") {
+          set = narrowed(item, await apiTools(item, owner, refusedBy(owner)));
+        } else {
+          const client = await clientFor(item, owner);
+          // A client a change to its server closed since the last chat: the cache gives it once, this chat reopens.
+          const tools = await (client.tools() as Promise<ToolSet>).catch(
+            (error: unknown) => {
+              if (!isClosedClient(error)) {
+                throw error;
+              }
+              return reopened(item, owner, client);
             }
-            return reopened(item, owner, client);
-          }
-        );
-        const allowed = item.allowedTools ? new Set(item.allowedTools) : null;
-        const set: ToolSet = {};
-        for (const [name, tool] of Object.entries(tools)) {
-          const approval = item.approvalPolicy[name] ?? "auto";
-          if (approval === "deny" || (allowed && !allowed.has(name))) {
-            continue;
-          }
-          // The server's tool as it is, with our answer to «ask first?» (a Tool of the same shape).
-          set[`${item.key}_${name}`] = {
-            // A change to the server may close its client while this answer is still being written.
-            ...reopening(tool, name, () => reopened(item, owner, client)),
-            needsApproval: approval === "ask",
-          } as ToolSet[string];
+          );
+          // A change to the server may close its client while this answer is still being written.
+          set = narrowed(item, tools, (tool, name) =>
+            reopening(tool, name, () => reopened(item, owner, client))
+          );
         }
         await noteConnection(owner).catch((noteError: unknown) =>
           console.error("mcp: could not note a use", item.key, noteError)
