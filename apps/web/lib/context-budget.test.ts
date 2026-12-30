@@ -1,3 +1,5 @@
+import type { ChatMessage } from "@metobe/contracts/chat";
+import { convertToModelMessages } from "ai";
 import type { ModelMessage } from "ai";
 import { describe, expect, it } from "vitest";
 
@@ -7,6 +9,7 @@ import {
   capOf,
   estimateTokens,
   isContextOverflow,
+  recentToolHistory,
   triggerOf,
 } from "./context-budget";
 
@@ -390,6 +393,83 @@ describe("the reasoning of earlier answers", () => {
     expect(clearPastTurns(history, { keep: [] })).toEqual([
       user("вопрос 0"),
       user("вопрос 1"),
+    ]);
+  });
+});
+
+const turn = (id: string): ChatMessage[] => [
+  { id, parts: [{ text: `вопрос ${id}`, type: "text" }], role: "user" },
+  {
+    id: `a-${id}`,
+    parts: [
+      { type: "step-start" },
+      {
+        approval: { approved: true, id: `approval-${id}` },
+        input: { query: id },
+        output: { value: id },
+        state: "output-available",
+        toolCallId: `query-${id}`,
+        toolName: "query",
+        type: "dynamic-tool",
+      },
+      { type: "step-start" },
+      { text: `ответ ${id}`, type: "text" },
+    ],
+    role: "assistant",
+  },
+];
+
+describe("old tool chains", () => {
+  const keep = ["find_tools", "ask_user", "request_connection"];
+  const recent = [...turn("b"), ...turn("c"), ...turn("d"), ...turn("now")];
+
+  it("drops calls, results and approvals together, retaining words and user replies", async () => {
+    const old = turn("a");
+    old[1]?.parts.push(
+      {
+        input: { query: "продажи" },
+        output: { tools: [] },
+        state: "output-available",
+        toolCallId: "found",
+        type: "tool-find_tools",
+      },
+      {
+        input: { questions: [] },
+        output: { answers: { period: ["ноябрь"] }, skipped: false },
+        state: "output-available",
+        toolCallId: "clarify",
+        type: "tool-ask_user",
+      }
+    );
+    const thread = [...old, ...recent];
+    const saved = structuredClone(thread);
+    const trimmed = recentToolHistory(thread, keep);
+    const sent = await convertToModelMessages(trimmed);
+    const json = JSON.stringify(sent);
+    expect(json).not.toContain("query-a");
+    expect(json).not.toContain("approval-a");
+    expect(json).toContain("ответ a");
+    expect(json).toContain("вопрос a");
+    expect(json).toContain("ноябрь");
+    expect(calls(sent).map((part) => part.toolCallId)).toEqual([
+      "found",
+      "clarify",
+      "query-b",
+      "query-c",
+      "query-d",
+      "query-now",
+    ]);
+    expect(trimmed.slice(-recent.length)).toEqual(recent);
+    expect(thread).toEqual(saved);
+  });
+
+  it("leaves short chats and a continuation alone, and removes empty old steps", () => {
+    expect(recentToolHistory(recent, keep)).toEqual(recent);
+    const old = turn("a");
+    old[1]?.parts.pop();
+    expect(recentToolHistory([...old, ...recent], keep)).toEqual([
+      old[0],
+      ...recent,
     ]);
   });
 });

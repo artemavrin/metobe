@@ -1,4 +1,4 @@
-import type { ChatMessage } from "@metobe/contracts/chat";
+import type { ChatMessage, CompactionData } from "@metobe/contracts/chat";
 
 // What the service model reads to compact a chat (D37): the conversation as plain text — the user's words, the
 // answers, every tool call with its arguments and a short head of its result — without the reasoning. The summary of
@@ -9,6 +9,7 @@ const ARGS_CHARS = 800;
 const RESULT_CHARS = 1500;
 /** A guess of tokens by characters, as the context budget makes it (Cyrillic and JSON on the safe side). */
 export const CHARS_PER_TOKEN = 3;
+export const MIN_QUESTIONS = 3;
 
 const clip = (text: string, max: number) =>
   text.length <= max
@@ -33,7 +34,7 @@ const toolNameOf = (part: Part) => {
   return part.type.startsWith("tool-") ? part.type.slice(5) : null;
 };
 
-const partText = (part: Part): string | null => {
+const partText = (part: Part, automatic: boolean): string | null => {
   if (part.type === "text") {
     return part.text.trim() || null;
   }
@@ -43,6 +44,15 @@ const partText = (part: Part): string | null => {
   const name = toolNameOf(part);
   if (!name || !("state" in part)) {
     return null;
+  }
+  // Thousands of tool calls can make the summary cost more than the answer. Preserve user input in full.
+  if (automatic) {
+    if (name !== "ask_user" && name !== "request_connection") {
+      return null;
+    }
+    return part.state === "output-available"
+      ? `[${name}(${json(part.input)}) → ${json(part.output)}]`
+      : null;
   }
   const call = `[${name}(${clip(json("input" in part ? part.input : undefined), ARGS_CHARS)})`;
   if (part.state === "output-available") {
@@ -54,11 +64,14 @@ const partText = (part: Part): string | null => {
   return `${call}]`;
 };
 
-/** The summary a compaction message carries; none for any other message. */
-export const summaryOf = (message: ChatMessage): string | null => {
+/** Only a system message marks a compaction. */
+export const compactionOf = (message: ChatMessage): CompactionData | null => {
+  if (message.role !== "system") {
+    return null;
+  }
   for (const part of message.parts) {
     if (part.type === "data-compaction") {
-      return part.data.summary;
+      return part.data;
     }
   }
   return null;
@@ -68,17 +81,53 @@ export const summaryOf = (message: ChatMessage): string | null => {
 export const lastCompaction = (messages: ChatMessage[]) => {
   let at = -1;
   for (const [i, m] of messages.entries()) {
-    if (summaryOf(m) !== null) {
+    if (compactionOf(m)) {
       at = i;
     }
   }
   return at;
 };
 
+/** Automatic compaction deliberately excludes the newest turn. Include it both in the next prompt and when
+ * updating this summary later. Manual summaries cover everything up to their marker, including old ones. */
+export const compactedHistory = (messages: ChatMessage[]) => {
+  const at = lastCompaction(messages);
+  const marker = messages[at];
+  const data = marker && compactionOf(marker);
+  const from = data?.automatic ? Math.min(at, data.messages) : at + 1;
+  return {
+    earlier: data?.summary ?? null,
+    marker,
+    rest: messages.slice(from).filter((m) => m.role !== "system"),
+  };
+};
+
+export const enoughQuestions = (messages: ChatMessage[]) =>
+  messages.slice(lastCompaction(messages) + 1).filter((m) => m.role === "user")
+    .length >= MIN_QUESTIONS;
+
+export const waitsOnUser = (last: ChatMessage | undefined) =>
+  last?.role === "assistant" &&
+  last.parts.some(
+    (p) =>
+      "state" in p &&
+      (p.state === "input-streaming" ||
+        p.state === "input-available" ||
+        p.state === "approval-requested" ||
+        p.state === "approval-responded")
+  );
+
+/** A completed answer over its model's budget. Old answers without a recorded budget are never automatic. */
+export const overBudget = (last: ChatMessage | undefined) =>
+  last?.role === "assistant" &&
+  last.metadata?.stepBudget !== undefined &&
+  (last.metadata.stepTokens ?? 0) >= last.metadata.stepBudget &&
+  !waitsOnUser(last);
+
 /** One message as text; null for one with nothing to say (only reasoning, an empty step). */
-const messageText = (message: ChatMessage) => {
+const messageText = (message: ChatMessage, automatic: boolean) => {
   const lines = message.parts.flatMap((p) => {
-    const text = partText(p);
+    const text = partText(p, automatic);
     return text === null ? [] : [text];
   });
   if (lines.length === 0) {
@@ -92,14 +141,10 @@ const messageText = (message: ChatMessage) => {
  * The conversation to compact, as text blocks — the earlier summary (if any) first, then a block per message after
  * it — and how many messages it covers.
  */
-export const transcriptOf = (messages: ChatMessage[]) => {
-  const from = lastCompaction(messages);
-  const earlier = from === -1 ? null : summaryOf(messages[from] as ChatMessage);
-  const blocks = messages.slice(from + 1).flatMap((m) => {
-    if (m.role === "system") {
-      return [];
-    }
-    const text = messageText(m);
+export const transcriptOf = (messages: ChatMessage[], automatic = false) => {
+  const { earlier, rest } = compactedHistory(messages);
+  const blocks = rest.flatMap((m) => {
+    const text = messageText(m, automatic);
     return text === null ? [] : [text];
   });
   return { blocks, earlier };

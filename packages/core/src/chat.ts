@@ -367,14 +367,41 @@ export const withoutNul = <T>(value: T): T => {
 /**
  * Stores messages of a chat and moves the chat up. A message saved again (the same id) keeps its place and
  * takes the new parts — a response that went on after a reconnect, or an edited one later (M3.2).
+ * A summary may take a minute. Only append it if the answer it was made for still ends the chat.
  */
-export const saveMessages = async (chatId: string, list: ChatMessage[]) => {
+export const saveMessages = (
+  chatId: string,
+  list: ChatMessage[],
+  expectedLastId?: string
+) => {
   if (list.length === 0) {
-    return;
+    return Promise.resolve(false);
   }
   const { db } = getDb();
-  const now = Date.now();
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
+    if (expectedLastId !== undefined) {
+      await tx
+        .select({ id: chats.id })
+        .from(chats)
+        .where(eq(chats.id, chatId))
+        .for("update");
+      const [last] = await tx
+        .select({ id: messages.id })
+        .from(messages)
+        .where(eq(messages.chatId, chatId))
+        .orderBy(desc(messages.createdAt))
+        .limit(1)
+        .for("update");
+      if (last?.id !== expectedLastId) {
+        return false;
+      }
+    }
+    // Serialize appends on the chat row before assigning timestamps, including a new question racing a summary.
+    await tx
+      .update(chats)
+      .set({ updatedAt: new Date() })
+      .where(eq(chats.id, chatId));
+    const now = Date.now();
     await tx
       .insert(messages)
       .values(
@@ -392,10 +419,7 @@ export const saveMessages = async (chatId: string, list: ChatMessage[]) => {
         set: { metadata: sql`excluded.metadata`, parts: sql`excluded.parts` },
         target: messages.id,
       });
-    await tx
-      .update(chats)
-      .set({ updatedAt: new Date(now) })
-      .where(eq(chats.id, chatId));
+    return true;
   });
 };
 

@@ -11,17 +11,17 @@ import {
   chunksOf,
   compactInstructions,
   compactPrompt,
-  lastCompaction,
+  enoughQuestions,
+  overBudget,
+  waitsOnUser,
   transcriptOf,
 } from "./compact-transcript";
 import { getSlotModel } from "./model-slots";
 
 // «Сжать чат» (D37): a service model writes the summary of the conversation so far; the summary goes into the history
 // as a message of its own, and from then on the chat's model gets the summary and what follows it — the user keeps
-// every message. Asked for by the user only, never by itself.
+// every message. An automatic summary leaves the newest turn out and is limited to a single prompt.
 
-/** Fewer questions than this since the last compaction: nothing worth compacting. */
-export const MIN_QUESTIONS = 3;
 /** The service model reads at most this share of its window at once; the rest of a long chat in further parts. */
 const WINDOW_SHARE = 0.5;
 /** A window not stated: read as Anthropic's default trigger would — 100k tokens. */
@@ -32,21 +32,10 @@ const TIMEOUT_MS = 120_000;
 
 export type CompactResult =
   | { ok: true; message: ChatMessage }
-  | { ok: false; reason: "short" | "waiting" | "no-model" | "failed" };
-
-/** The answer the chat ends with still waits for the user: a question of the model's, an approval. */
-const waitsOnUser = (last: ChatMessage | undefined) =>
-  last?.role === "assistant" &&
-  last.parts.some(
-    (p) =>
-      "state" in p &&
-      (p.state === "input-available" || p.state === "approval-requested")
-  );
-
-/** The questions asked since the last compaction (or ever). */
-const questionsSince = (messages: ChatMessage[]) =>
-  messages.slice(lastCompaction(messages) + 1).filter((m) => m.role === "user")
-    .length;
+  | {
+      ok: false;
+      reason: "short" | "waiting" | "no-model" | "failed" | "busy" | "skipped";
+    };
 
 /** The model the chat's last answer was by: what writes the summary when no service model has the job. */
 const chatModelOf = (messages: ChatMessage[]) => {
@@ -66,20 +55,25 @@ const summarize = async (
   model: Awaited<ReturnType<typeof getLanguageModel>>,
   locale: string,
   part: string,
-  earlier: string | null
+  earlier: string | null,
+  automatic: boolean
 ) => {
   const call = {
     abortSignal: AbortSignal.timeout(TIMEOUT_MS),
     instructions: compactInstructions(locale),
     maxOutputTokens: MAX_OUTPUT_TOKENS,
-    maxRetries: 1,
+    maxRetries: automatic ? 0 : 1,
     model,
     prompt: compactPrompt(part, earlier),
   };
   try {
     return await generateText({ ...call, reasoning: "none" });
   } catch (error) {
-    if (APICallError.isInstance(error) && error.statusCode === 400) {
+    if (
+      !automatic &&
+      APICallError.isInstance(error) &&
+      error.statusCode === 400
+    ) {
       return generateText(call);
     }
     throw error;
@@ -88,6 +82,7 @@ const summarize = async (
 
 /** Runs the parts one after another, the summary so far carried into the next — each a run of its own in the usage. */
 const summarizeAll = async (run: {
+  automatic: boolean;
   chunks: string[];
   earlier: string | null;
   model: ChatModel;
@@ -105,7 +100,15 @@ const summarizeAll = async (run: {
     const started = Date.now();
     try {
       // oxlint-disable-next-line eslint/no-await-in-loop -- each part needs the summary of the parts before it
-      const result = await summarize(languageModel, run.locale, part, summary);
+      const result = await summarize(
+        languageModel,
+        run.locale,
+        part,
+        summary,
+        run.automatic
+      );
+      const text = result.text.trim();
+      const complete = text.length > 0 && result.finishReason === "stop";
       // oxlint-disable-next-line eslint/no-await-in-loop -- recorded as it happens, so a failure later still counts this
       await recordRun({
         chatId: run.chatId,
@@ -113,11 +116,14 @@ const summarizeAll = async (run: {
         model: run.model,
         providerMetadata: result.providerMetadata,
         purpose: "compact",
-        status: "ok",
+        status: complete ? "ok" : "error",
         usage: result.totalUsage,
         userId: run.userId,
       });
-      summary = result.text.trim() || summary;
+      if (!complete) {
+        return null;
+      }
+      summary = text;
     } catch (error) {
       try {
         // oxlint-disable-next-line eslint/no-await-in-loop -- the failed call is billed too
@@ -141,38 +147,70 @@ const summarizeAll = async (run: {
   return summary;
 };
 
-/**
- * Compacts the user's chat: the summary of everything since the last compaction (with that one's summary) becomes a
- * new message at the end of the history. The caller checks the chat is the user's and that no answer is being
- * written; here — that there is enough to compact and that the chat does not wait on the user.
- */
-export const compactChat = async (run: {
+interface CompactionRequest {
   chatId: string;
   userId: string;
-  /** The user's interface language: the summary is written in it. */
   locale: string;
-}): Promise<CompactResult> => {
+  /** Only a freshly completed answer can trigger an automatic compaction. Check its id against stored history. */
+  automaticFor?: string;
+}
+
+const planSummary = (
+  messages: ChatMessage[],
+  automatic: boolean,
+  contextWindow: number | null
+) => {
+  const covered = automatic
+    ? messages.map((m) => m.role).lastIndexOf("user")
+    : messages.length;
+  const { blocks, earlier } = transcriptOf(
+    messages.slice(0, covered),
+    automatic
+  );
+  const window = contextWindow ?? DEFAULT_WINDOW;
+  const maxChars = Math.floor(window * WINDOW_SHARE * CHARS_PER_TOKEN);
+  if (!blocks.length) {
+    return null;
+  }
+  // No clipping or chain of paid calls in automatic mode. A larger history can still be compacted manually.
+  if (
+    automatic &&
+    compactPrompt(blocks.join("\n\n"), earlier).length >
+      Math.min(maxChars, DEFAULT_WINDOW * WINDOW_SHARE * CHARS_PER_TOKEN)
+  ) {
+    return null;
+  }
+  return { chunks: chunksOf(blocks, maxChars), covered, earlier };
+};
+
+const writeSummary = async (run: CompactionRequest): Promise<CompactResult> => {
   const messages = await listMessages(run.chatId);
-  if (questionsSince(messages) < MIN_QUESTIONS) {
+  const last = messages.at(-1);
+  const automatic = run.automaticFor !== undefined;
+  if (automatic && (last?.id !== run.automaticFor || !overBudget(last))) {
+    return { ok: false, reason: "skipped" };
+  }
+  if (!enoughQuestions(messages)) {
     return { ok: false, reason: "short" };
   }
-  if (waitsOnUser(messages.at(-1))) {
+  // An overflow may leave an unanswered question at the end. Manual compaction must still be able to recover.
+  if (!last || waitsOnUser(last)) {
     return { ok: false, reason: "waiting" };
   }
+  // An automatic pass may only use the configured service model, never a potentially costly chat fallback.
   const model =
-    (await getSlotModel("summaries")) ?? (await chatModelOf(messages));
+    (await getSlotModel("summaries")) ??
+    (automatic ? null : await chatModelOf(messages));
   if (!model) {
-    return { ok: false, reason: "no-model" };
+    return { ok: false, reason: automatic ? "skipped" : "no-model" };
   }
-  const { blocks, earlier } = transcriptOf(messages);
-  const window = model.contextWindow ?? DEFAULT_WINDOW;
-  const chunks = chunksOf(
-    blocks,
-    Math.floor(window * WINDOW_SHARE * CHARS_PER_TOKEN)
-  );
+  const plan = planSummary(messages, automatic, model.contextWindow);
+  if (!plan) {
+    return { ok: false, reason: automatic ? "skipped" : "short" };
+  }
   let summary: string | null;
   try {
-    summary = await summarizeAll({ ...run, chunks, earlier, model });
+    summary = await summarizeAll({ ...run, ...plan, automatic, model });
   } catch (error) {
     console.error("chat: could not compact", run.chatId, model.id, error);
     return { ok: false, reason: "failed" };
@@ -181,7 +219,8 @@ export const compactChat = async (run: {
     return { ok: false, reason: "failed" };
   }
   const data: CompactionData = {
-    messages: messages.length,
+    ...(automatic ? { automatic: true } : {}),
+    messages: plan.covered,
     modelId: model.id,
     summary,
   };
@@ -191,6 +230,28 @@ export const compactChat = async (run: {
     parts: [{ data, type: "data-compaction" }],
     role: "system",
   };
-  await saveMessages(run.chatId, [message]);
+  if (!(await saveMessages(run.chatId, [message], last.id))) {
+    return { ok: false, reason: "skipped" };
+  }
   return { message, ok: true };
+};
+
+// One app process (D2). Share the guard across route bundles, including manual clicks in other tabs.
+const KEY = Symbol.for("metobe.compactions");
+const global = globalThis as { [KEY]?: Set<string> };
+global[KEY] ??= new Set<string>();
+const writing = global[KEY];
+
+export const compactChat = async (
+  run: CompactionRequest
+): Promise<CompactResult> => {
+  if (writing.has(run.chatId)) {
+    return { ok: false, reason: "busy" };
+  }
+  writing.add(run.chatId);
+  try {
+    return await writeSummary(run);
+  } finally {
+    writing.delete(run.chatId);
+  }
 };

@@ -4,6 +4,7 @@ import { MockLanguageModelV4, convertArrayToReadableStream } from "ai/test";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { answerSteps } from "./steps";
 import { saidNothing, streamAnswer, sumUpPrompt } from "./sum-up";
 
 const usage = {
@@ -17,7 +18,7 @@ const usage = {
 };
 
 /** A model that streams these words, then stops. */
-const saying = (text: string) =>
+const saying = (text: string, input = 1) =>
   new MockLanguageModelV4({
     doStream: () =>
       Promise.resolve({
@@ -29,25 +30,46 @@ const saying = (text: string) =>
           {
             finishReason: { raw: undefined, unified: "stop" },
             type: "finish",
-            usage,
+            usage: {
+              ...usage,
+              inputTokens: {
+                ...usage.inputTokens,
+                noCache: input,
+                total: input,
+              },
+            },
           },
         ]),
       }),
   });
 
-const run = async (first: string, second: string) => {
-  const answering = saying(second);
+const run = async (first: string, second: string, carried?: number) => {
+  const answering = saying(second, 80_000);
   const chunks: UIMessageChunk[] = [];
+  const steps = answerSteps(
+    100_000,
+    carried === undefined
+      ? undefined
+      : {
+          id: "approval",
+          metadata: { stepTokens: carried },
+          parts: [{ type: "step-start" }, { type: "step-start" }],
+          role: "assistant",
+        }
+  );
   await streamAnswer({
-    finish: () =>
-      ({ messageMetadata: { done: true }, type: "finish" }) as UIMessageChunk,
     first: streamText({
-      model: saying(first),
+      model: saying(first, 120_000),
       prompt: "прибыль Тверской за сентябрь",
     }),
     stopped: () => false,
     sumUp: (work) => streamText({ model: answering, ...sumUpPrompt("", work) }),
-    toUI: (stream, options) => toUIMessageStream({ stream, ...options }),
+    toUI: (stream, options) =>
+      toUIMessageStream({
+        messageMetadata: ({ part }) => steps.metadata(part),
+        stream,
+        ...options,
+      }),
     write: (chunk) => chunks.push(chunk),
   });
   const words = chunks
@@ -57,6 +79,13 @@ const run = async (first: string, second: string) => {
 };
 
 describe("an answer that said nothing", () => {
+  it("counts the steps taken before an approval in the average", async () => {
+    const { chunks } = await run("Готово", "", 60_000);
+    expect(chunks.at(-1)).toMatchObject({
+      messageMetadata: { stepBudget: 100_000, stepTokens: 80_000 },
+    });
+  });
+
   it("is answered in the same message, with no word from the user", async () => {
     const { answering, chunks, words } = await run(
       "\n\n",
@@ -66,6 +95,9 @@ describe("an answer that said nothing", () => {
     // One message: one start, one finish, the sum-up told to answer now as the last turn.
     expect(chunks.filter((c) => c.type === "start")).toHaveLength(1);
     expect(chunks.filter((c) => c.type === "finish")).toHaveLength(1);
+    expect(chunks.at(-1)).toMatchObject({
+      messageMetadata: { stepBudget: 100_000, stepTokens: 100_000 },
+    });
     expect(JSON.stringify(answering.doStreamCalls[0]?.prompt.at(-1))).toContain(
       "Write your final answer"
     );
@@ -80,7 +112,10 @@ describe("an answer that said nothing", () => {
     expect(answering.doStreamCalls).toHaveLength(0);
     const finish = chunks.filter((c) => c.type === "finish");
     expect(finish).toHaveLength(1);
-    expect(finish[0]).toMatchObject({ messageMetadata: { done: true } });
+    expect(finish[0]).toMatchObject({
+      finishReason: "stop",
+      messageMetadata: { stepBudget: 100_000, stepTokens: 120_000 },
+    });
   });
 
   it("counts blank lines as nothing", () => {
@@ -148,7 +183,6 @@ describe("the sum-up pass after work with tools", () => {
     });
     const answering = saying("Итог.");
     await streamAnswer({
-      finish: () => ({ type: "finish" }) as UIMessageChunk,
       first: streamText({
         model: working,
         prompt: "прибыль Тверской за сентябрь",

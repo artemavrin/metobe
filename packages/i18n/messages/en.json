@@ -663,6 +663,7 @@
       "later": "Not now",
       "writing": "Writing the summary…",
       "summaryTitle": "Conversation summary",
+      "automaticTitle": "Automatic summary up to the last question",
       "summaryCount": "{count, plural, one {# message} other {# messages}} compacted",
       "kept": "From here on the model works from this summary. You keep the whole chat.",
       "showAll": "Show all",
