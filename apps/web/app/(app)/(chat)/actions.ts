@@ -234,10 +234,16 @@ export const closeWhatsNewAction = async (version: string, off: boolean) => {
  * «Сжать чат» (D37): the service model writes the summary of the user's chat, which joins the history as a message;
  * the page adds it to the thread. Not while an answer is being written, nor in a chat that is not the user's.
  */
-export const compactChatAction = async (id: string) => {
+export const compactChatAction = async (id: string, automaticFor?: string) => {
   const user = await userId();
   const parsed = chatId.safeParse(id);
-  if (!(user && parsed.success)) {
+  if (
+    !(
+      user &&
+      parsed.success &&
+      z.uuid().optional().safeParse(automaticFor).success
+    )
+  ) {
     return { ok: false as const, reason: "failed" as const };
   }
   const chat = await getChat(parsed.data);
@@ -248,5 +254,10 @@ export const compactChatAction = async (id: string) => {
     return { ok: false as const, reason: "busy" as const };
   }
   const { locale } = await getPrefs();
-  return compactChat({ chatId: parsed.data, locale, userId: user });
+  return compactChat({
+    automaticFor,
+    chatId: parsed.data,
+    locale,
+    userId: user,
+  });
 };

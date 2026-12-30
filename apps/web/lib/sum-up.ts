@@ -68,33 +68,40 @@ const drain = async <C>(
  * same message. The answer's end (`finish`, with its metadata) goes once, after the last pass; a stopped or failed
  * answer ends as the SDK ends it.
  */
-export const streamAnswer = async <C>({
+export const streamAnswer = async <C extends { type: string }>({
   first,
   sumUp,
   toUI,
   write,
   stopped,
-  finish,
 }: {
   first: Pass;
   /** The pass that answers, given the messages of the work. */
   sumUp: (work: ModelMessage[]) => Pass;
   toUI: (
     stream: Pass["stream"],
-    options: { sendStart?: boolean; sendFinish?: boolean }
+    options: { sendStart?: boolean }
   ) => ReadableStream<C>;
   write: (chunk: C) => void;
   stopped: () => boolean;
-  /** The answer's end, when no sum-up pass sends its own. */
-  finish: () => C;
 }) => {
-  await drain(toUI(first.stream, { sendFinish: false }), write);
+  // Hold only the SDK's final chunk. Rebuilding it loses metadata computed on finish (notably stepTokens).
+  let finish: C | undefined;
+  await drain(toUI(first.stream, {}), (chunk) => {
+    if (chunk.type === "finish") {
+      finish = chunk;
+    } else {
+      write(chunk);
+    }
+  });
   const steps = await Promise.resolve(first.steps).catch(() => null);
   if (!steps || stopped()) {
     return;
   }
   if (!saidNothing(steps)) {
-    write(finish());
+    if (finish) {
+      write(finish);
+    }
     return;
   }
   const messages = await first.responseMessages;

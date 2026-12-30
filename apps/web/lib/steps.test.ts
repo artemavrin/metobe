@@ -3,7 +3,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { MAX_STEPS, lastStepAnswers } from "./steps";
+import { MAX_STEPS, answerSteps, lastStepAnswers } from "./steps";
 
 const usage = {
   inputTokens: {
@@ -16,6 +16,27 @@ const usage = {
 };
 
 describe("the last step of an answer", () => {
+  it("counts steps across approvals and always leaves room to answer", () => {
+    expect(answerSteps(100_000).limit).toBe(50);
+    const steps = Array.from({ length: 48 }, () => ({
+      type: "step-start" as const,
+    }));
+    const previous = { id: "a1", parts: steps, role: "assistant" as const };
+    const { limit } = answerSteps(100_000, {
+      ...previous,
+      parts: [...steps, { text: "Уточняю", type: "text" }],
+    });
+    expect(limit).toBe(2);
+    const step = { instructions: undefined, limit, messages: [] };
+    expect(lastStepAnswers({ ...step, stepNumber: 0 })).toBeUndefined();
+    expect(lastStepAnswers({ ...step, stepNumber: 1 })?.toolChoice).toBe(
+      "none"
+    );
+    expect(
+      answerSteps(100_000, { ...previous, parts: [...steps, ...steps] }).limit
+    ).toBe(1);
+  });
+
   it("answers in words instead of calling tools forever", async () => {
     // A model that calls a tool whenever it may, and answers only when it cannot.
     const model = new MockLanguageModelV4({

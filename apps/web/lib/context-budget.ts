@@ -1,3 +1,5 @@
+import type { ChatMessage } from "@metobe/contracts/chat";
+import { getToolName, isToolUIPart } from "ai";
 import type { ModelMessage } from "ai";
 
 // The context budget (M3): what the model is sent of a long chat. Every question sends the whole history again, and a
@@ -14,9 +16,41 @@ import type { ModelMessage } from "ai";
 // - Writing tools for agents: a tool's response is capped (Claude Code: 25,000 tokens by default) and a cut one steers
 //   the model to ask for less.
 //
-// The rule is a pure function of the history: the same history always gives the same prompt, so the prefix — and the
-// cache — stays put from one question to the next. Where results are cut depends on the tool results alone (newest
-// first, up to a budget), so a new question with no tools changes nothing before it.
+// The same history always gives the same prompt. Drop old tool chains once per question, before the SDK splits
+// a call, its approval and its result across messages. Within an answer only the result budget changes.
+
+const PAST_QUESTIONS = 3;
+
+/** Keep the current question and three preceding ones intact here. Older answers keep their words, the user's
+ * clarifications and tool discovery. The original messages still back the UI, files and tool registry. */
+export const recentToolHistory = (messages: ChatMessage[], keep: string[]) => {
+  let questions = 0;
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    if (messages[i]?.role !== "user") {
+      continue;
+    }
+    questions += 1;
+    if (questions === PAST_QUESTIONS + 1) {
+      return messages.flatMap((message, index) => {
+        if (index >= i || message.role !== "assistant") {
+          return [message];
+        }
+        const parts = message.parts.filter(
+          (part) => !isToolUIPart(part) || keep.includes(getToolName(part))
+        );
+        if (parts.length === message.parts.length) {
+          return [message];
+        }
+        return parts.some(
+          (p) => p.type !== "step-start" && p.type !== "reasoning"
+        )
+          ? [{ ...message, parts }]
+          : [];
+      });
+    }
+  }
+  return messages;
+};
 
 /** A guess of tokens by characters: the same for the same text, and on the safe side for Cyrillic and JSON. */
 const CHARS_PER_TOKEN = 3;

@@ -122,12 +122,14 @@ import {
   budgetMessages,
   clearPastTurns,
   isContextOverflow,
+  recentToolHistory,
+  triggerOf,
 } from "@/lib/context-budget";
 import { endGeneration, startGeneration } from "@/lib/generations";
 import { mentionedIn } from "@/lib/mentions";
 import { getPrefs } from "@/lib/prefs";
 import { recordStream } from "@/lib/resume-stream";
-import { MAX_STEPS, lastStepAnswers } from "@/lib/steps";
+import { answerSteps, lastStepAnswers } from "@/lib/steps";
 import { saidNothing, streamAnswer, sumUpPrompt } from "@/lib/sum-up";
 import { withNotes } from "@/lib/user-notes";
 
@@ -605,7 +607,12 @@ export const POST = async (request: Request) => {
       const stepMs: Record<string, number> = {};
       // Thoughts and notes are told apart by their place: an answer carried on after approvals counts on from those it has.
       const wordKeys = new Map<string, string>();
-      const carried = originalMessages?.at(-1)?.parts ?? [];
+      const previous = originalMessages?.at(-1);
+      const carried = previous?.parts ?? [];
+      const { limit, metadata: stepMetadata } = answerSteps(
+        triggerOf(budget.window),
+        previous
+      );
       const counts = {
         reasoning: carried.filter((p) => p.type === "reasoning").length,
         text: carried.filter((p) => p.type === "text").length,
@@ -751,6 +758,8 @@ export const POST = async (request: Request) => {
                   }
                 : {}),
             };
+      const keep = [FIND_TOOLS, ASK_USER, REQUEST_CONNECTION];
+      const history = recentToolHistory(fromCompaction(uiMessages), keep);
       const prompt = withPromptCache(
         model.kind,
         budgetMessages(
@@ -758,8 +767,7 @@ export const POST = async (request: Request) => {
           // answers stay (lib/context-budget).
           clearPastTurns(
             await convertToModelMessages(
-              // After a compaction (D37) the model gets its summary and what follows it, not the messages before.
-              await forModel(session.user.id, fromCompaction(uiMessages), {
+              await forModel(session.user.id, history, {
                 pdf: readsPdf(model.kind, model.modelId),
                 tools: model.capabilities.tools !== false,
                 vision: model.capabilities.vision,
@@ -769,7 +777,7 @@ export const POST = async (request: Request) => {
               // history every later question of the chat fails with «Tool result is missing».
               { ignoreIncompleteToolCalls: true, tools }
             ),
-            { keep: [FIND_TOOLS, ASK_USER] }
+            { keep }
           ),
           budget
         )
@@ -842,16 +850,14 @@ export const POST = async (request: Request) => {
           return {
             ...(trimmed === options.messages ? {} : { messages: trimmed }),
             // The last step adds its own turn to the trimmed history.
-            ...lastStepAnswers({ ...options, messages: trimmed }),
+            ...lastStepAnswers({ ...options, limit, messages: trimmed }),
           };
         },
         providerOptions: prompt.providerOptions,
-        stopWhen: isStepCount(MAX_STEPS),
+        stopWhen: isStepCount(limit),
         tools,
       });
       // The end of the answer says how long it reasoned and worked, and each step's time.
-      // What the answer sent the model, over its steps: its weight a step, for the offer to compact (D37).
-      const weight = { input: 0, steps: 0 };
       const finishMetadata = () => ({
         ...(reasoningFrom === null
           ? {}
@@ -884,24 +890,14 @@ export const POST = async (request: Request) => {
           stepMs[ended] = ms;
           return { stepMs: { [ended]: ms } };
         }
-        if (part.type === "start-step") {
-          weight.steps += 1;
+        const usage = stepMetadata(part);
+        if (part.type === "finish") {
+          return { ...finishMetadata(), ...usage };
         }
-        if (part.type !== "finish") {
-          return;
-        }
-        // The work's and the sum-up's passes each end with their own total: the answer's weight is both.
-        weight.input += part.totalUsage.inputTokens ?? 0;
-        return {
-          ...finishMetadata(),
-          ...(weight.steps > 0
-            ? { stepTokens: Math.round(weight.input / weight.steps) }
-            : {}),
-        };
       };
       const toUI = (
         uiStream: ReadableStream<TextStreamPart<ToolSet>>,
-        options: { sendStart?: boolean; sendFinish?: boolean }
+        options: { sendStart?: boolean }
       ) =>
         toUIMessageStream<ToolSet, ChatMessage>({
           messageMetadata,
@@ -917,10 +913,6 @@ export const POST = async (request: Request) => {
       );
       // The work, then — if it ended without a word — the sum-up pass in the same answer (lib/sum-up).
       await streamAnswer({
-        finish: () => ({
-          messageMetadata: finishMetadata(),
-          type: "finish" as const,
-        }),
         first: result,
         stopped: () => generation.signal.aborted,
         sumUp: (work) => {

@@ -509,6 +509,7 @@ export const ChatView = ({
   const naming = useRef(false);
   // How far this browser's clock is ahead of the server's: the ribbon counts a running step by the server's clock.
   const [clockOffset, setClockOffset] = useState(0);
+  const [finished, setFinished] = useState<string | null>(null);
   const [draining, setDraining] = useState(false);
   const [deferred, setDeferred] = useState<DeferredMessage[]>([]);
   const deferredRef = useRef<DeferredMessage[]>([]);
@@ -639,7 +640,13 @@ export const ChatView = ({
         touch({ id, naming: false, title: part.data });
       }
     },
-    onFinish: () => {
+    onFinish: ({ message, finishReason, isAbort, isDisconnect, isError }) => {
+      // Only a new, successful answer can request a summary. Opening a chat incurs no model call.
+      setFinished(
+        !isAbort && !isDisconnect && !isError && finishReason === "stop"
+          ? message.id
+          : null
+      );
       const sentId = deferredSending.current;
       if (sentId) {
         removeDeferred(sentId);
@@ -858,7 +865,13 @@ export const ChatView = ({
     return picked ? asLabel(picked) : labels.find((l) => l.id === modelId);
   };
   // «Сжать чат» (D37): the offer under a heavy answer, and the work — asked from here or from the header's menu.
-  const compaction = useCompaction({ busy, chatId: id, messages, setMessages });
+  const compaction = useCompaction({
+    busy,
+    chatId: id,
+    finished,
+    messages,
+    setMessages,
+  });
   // What the memory took from each question (ARCH §19, P18): under the answer that follows it.
   const memory = useChatMemory(id);
   // What the model saw for each message (PII-GUARD-PLAN З5): read on opening and once each answer ends.

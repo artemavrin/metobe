@@ -1,11 +1,33 @@
-import type { Instructions, ModelMessage } from "ai";
+import type { ChatMessage } from "@metobe/contracts/chat";
+import type { Instructions, ModelMessage, TextStreamPart, ToolSet } from "ai";
 
 /**
- * How many steps an answer may take: a tool call and its result are one. Real work in a 1С base — finding the
- * report, its fields, trying the query another way — took 20 and more in practice, so the ceiling is high; the
- * user can stop an answer at any time.
+ * A report can take more than twenty model steps. Reserve the last step for an answer, and count the steps
+ * already taken before a question or approval so a continuation cannot reset the tool budget.
  */
-export const MAX_STEPS = 100;
+export const MAX_STEPS = 50;
+
+/** One counter for the work, its optional sum-up and any steps before an approval. Older answers may have no
+ * usage. Count those steps towards the limit without treating their input as zero. */
+export const answerSteps = (stepBudget: number, previous?: ChatMessage) => {
+  const taken =
+    previous?.parts.filter((p) => p.type === "step-start").length ?? 0;
+  const average = previous?.metadata?.stepTokens;
+  let measured = average === undefined ? 0 : taken;
+  let input = measured * (average ?? 0);
+  return {
+    limit: Math.max(1, MAX_STEPS - taken),
+    metadata: (part: TextStreamPart<ToolSet>) => {
+      if (part.type === "finish-step" && part.usage.inputTokens !== undefined) {
+        measured += 1;
+        input += part.usage.inputTokens;
+      }
+      if (part.type === "finish" && measured > 0) {
+        return { stepBudget, stepTokens: Math.round(input / measured) };
+      }
+    },
+  };
+};
 
 export const ANSWER_NOW =
   "No more tool calls are possible in this answer. Answer the user now with what you have found; say plainly what you could not find out.";
@@ -23,14 +45,16 @@ export const ANSWER_NOW_TURN =
  */
 export const lastStepAnswers = ({
   stepNumber,
+  limit = MAX_STEPS,
   instructions,
   messages,
 }: {
   stepNumber: number;
+  limit?: number;
   instructions: Instructions | undefined;
   messages: ModelMessage[];
 }) => {
-  if (stepNumber < MAX_STEPS - 1) {
+  if (stepNumber < limit - 1) {
     return;
   }
   const said = typeof instructions === "string" ? instructions : "";

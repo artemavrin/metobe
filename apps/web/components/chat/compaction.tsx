@@ -1,12 +1,13 @@
 "use client";
 
 import type { ChatMessage, CompactionData } from "@metobe/contracts/chat";
+import { overBudget } from "@metobe/core/compact-transcript";
 import { Button } from "@metobe/ui/components/button";
 import { Spinner } from "@metobe/ui/components/spinner";
 import { cn } from "@metobe/ui/lib/utils";
 import { FoldVertical } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Streamdown } from "streamdown";
 
 import { compactChatAction } from "@/app/(app)/(chat)/actions";
@@ -139,7 +140,9 @@ export const CompactionCard = ({ data }: { data: CompactionData }) => {
     <div className={cn("flex flex-col gap-2 rounded-xl border p-4", ENTER)}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <FoldVertical className="text-muted-foreground size-4" />
-        <span className="text-sm font-medium">{t("summaryTitle")}</span>
+        <span className="text-sm font-medium">
+          {data.automatic ? t("automaticTitle") : t("summaryTitle")}
+        </span>
         <span className="text-muted-foreground text-xs">
           · {t("summaryCount", { count: data.messages })}
         </span>
@@ -176,11 +179,13 @@ export const CompactionCard = ({ data }: { data: CompactionData }) => {
  */
 export const useCompaction = ({
   chatId,
+  finished,
   messages,
   busy,
   setMessages,
 }: {
   chatId: string;
+  finished: string | null;
   messages: ChatMessage[];
   busy: boolean;
   setMessages: (update: (all: ChatMessage[]) => ChatMessage[]) => void;
@@ -192,14 +197,28 @@ export const useCompaction = ({
   const [state, setState] = useState<{ writing: boolean; error?: string }>({
     writing: false,
   });
-  const compact = async () => {
+  const attempted = useRef<string | null>(null);
+  const compact = async (automaticFor?: string) => {
     if (busy || state.writing) {
       return;
     }
+    const lastId = messages.at(-1)?.id;
     setState({ writing: true });
-    const result = await compactChatAction(chatId);
+    const result = await compactChatAction(chatId, automaticFor).catch(() => ({
+      ok: false as const,
+      reason: "failed" as const,
+    }));
     if (result.ok) {
-      setMessages((all) => [...all, result.message]);
+      setMessages((all) =>
+        all.at(-1)?.id === lastId ? [...all, result.message] : all
+      );
+      setState({ writing: false });
+      return;
+    }
+    if (
+      result.reason === "skipped" ||
+      (automaticFor && result.reason === "busy")
+    ) {
       setState({ writing: false });
       return;
     }
@@ -209,6 +228,21 @@ export const useCompaction = ({
     };
     setState({ error: said[result.reason] ?? t("failed"), writing: false });
   };
+  // One attempt per answer, even on a failed request or a repeat render. The manual offer remains available.
+  useEffect(() => {
+    if (
+      busy ||
+      state.writing ||
+      !finished ||
+      finished !== offerFor ||
+      attempted.current === finished ||
+      !overBudget(messages.at(-1))
+    ) {
+      return;
+    }
+    attempted.current = finished;
+    void compact(finished);
+  });
   const bridge = useCompactBridge();
   // Re-registered after every render: the handler sees this render's messages and state.
   useEffect(() => {

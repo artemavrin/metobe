@@ -32,6 +32,8 @@ export const chatMessageMetadataSchema = z.object({
   createdAt: z.iso.datetime().optional(),
   modelId: z.uuid().optional(),
   reasoningMs: z.number().int().nonnegative().optional(),
+  /** The input threshold for this answer's model, measured in tokens per step. */
+  stepBudget: z.number().int().positive().optional(),
   /** How long each step took, by its key — a tool call's id, `reasoning:N` or `text:N` for the N-th thought or note of the answer; a step the server did not see through — none. */
   stepMs: z.record(z.string(), z.number().int().nonnegative()).optional(),
   /** When each step began (the server's clock, ms since 1970), by the same key: the time of a step still going. */
@@ -52,6 +54,8 @@ export type ChatMessageMetadata = z.infer<typeof chatMessageMetadataSchema>;
  */
 // oxlint-disable-next-line typescript/consistent-type-definitions -- a Record for AI SDK, as below
 export type CompactionData = {
+  /** Automatic summaries cover the prefix of this length and leave the latest question and answer verbatim. */
+  automatic?: boolean;
   summary: string;
   messages: number;
   modelId?: string;
