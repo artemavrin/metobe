@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.8](https://github.com/artemavrin/metobe/compare/v0.11.7...v0.11.8) (2026-12-30)
+
+
+### Bug Fixes
+
+* **chat:** give the compaction summary room and keep one cut off at the limit ([#158](https://github.com/artemavrin/metobe/issues/158)) ([4553163](https://github.com/artemavrin/metobe/commit/4553163207fa490b495a63eeaad03e5ba272b47d))
+
 ## [0.11.7](https://github.com/artemavrin/metobe/compare/v0.11.6...v0.11.7) (2026-12-30)
 
 
