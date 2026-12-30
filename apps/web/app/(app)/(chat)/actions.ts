@@ -3,6 +3,7 @@
 import {
   checkCatalogItem,
   getCatalogItem,
+  secretOf,
   setCatalogToken,
 } from "@metobe/core/catalog";
 import {
@@ -82,6 +83,10 @@ export const connectServer = async (input: {
     const secret = z.string().trim().min(1).max(4000).safeParse(input.secret);
     if (!secret.success) {
       return { state: "error" };
+    }
+    // A key in the address outside the API's base: not taken, as a refused one.
+    if (secretOf(item, secret.data) === null) {
+      return { state: "refused" };
     }
     await setCatalogToken(
       item,

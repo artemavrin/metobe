@@ -1,20 +1,27 @@
 import type {
+  ApiAuthHint,
+  ApiOperation,
+  ApiSpecWarning,
+} from "@metobe/contracts/api-specs";
+import type {
   CatalogAccessMode,
   ApprovalPolicy,
+  CatalogConfig,
   CatalogHealth,
   CatalogTool,
   CatalogType,
   ConnectionStatus,
   CredentialMode,
   CredentialOwnerType,
-  McpConfig,
 } from "@metobe/contracts/catalog";
 import type { ProxyMode } from "@metobe/contracts/models";
 import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  customType,
   index,
+  integer,
   jsonb,
   pgTable,
   primaryKey,
@@ -31,6 +38,45 @@ import { proxies } from "./proxies";
 // and the registered OAuth client — live in `secrets` under owner_type 'catalog_item' (shared) or 'connection'
 // (one user's), never in these rows.
 
+/** Raw bytes: a description as it was given, compressed. */
+const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
+  dataType: () => "bytea",
+});
+
+/**
+ * An API's OpenAPI description, compiled (ARCH §17.8): one row per content (`hash`) and compiler, shared by every API
+ * of the catalog that uses it — each keeps its own address, key and operations' policies. Never changed once written:
+ * a new version is a new row, a row no item uses goes.
+ */
+export const apiSpecs = pgTable(
+  "api_specs",
+  {
+    /** How the description says to sign in; null — it says nothing this app can use. */
+    auth: jsonb("auth").$type<ApiAuthHint>(),
+    /** The compiler's version that made `operations`. */
+    compiler: integer("compiler").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdBy: text("created_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    /** SHA-256 of the description as canonical JSON: the same content in YAML or JSON is one row per compiler. */
+    hash: text("hash").notNull(),
+    id: uuid("id").primaryKey().defaultRandom(),
+    operations: jsonb("operations").$type<ApiOperation[]>().notNull(),
+    /** The API's addresses as the description gives them (a relative one is resolved against its link later). */
+    servers: jsonb("servers").$type<string[]>().notNull().default([]),
+    /** The description as canonical JSON, gzipped: to compile again when the compiler changes. */
+    source: bytea("source").notNull(),
+    title: text("title").notNull(),
+    version: text("version"),
+    warnings: jsonb("warnings").$type<ApiSpecWarning[]>().notNull().default([]),
+  },
+  // A new compiler makes a new row of the same content: an API takes it with «Обновить», its policies carried over.
+  (table) => [unique("api_specs_hash_compiler").on(table.hash, table.compiler)]
+);
+
 export const catalogItems = pgTable(
   "catalog_items",
   {
@@ -41,7 +87,7 @@ export const catalogItems = pgTable(
       .$type<ApprovalPolicy>()
       .notNull()
       .default({}),
-    config: jsonb("config").$type<McpConfig>().notNull(),
+    config: jsonb("config").$type<CatalogConfig>().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -64,6 +110,8 @@ export const catalogItems = pgTable(
       onDelete: "set null",
     }),
     proxyMode: text("proxy_mode").$type<ProxyMode>().notNull().default("auto"),
+    /** An API's description (`http_api` only). */
+    specId: uuid("spec_id").references(() => apiSpecs.id),
     title: text("title").notNull(),
     /** Tools as the server listed them at the last check, for the admin's allowlist. */
     tools: jsonb("tools").$type<CatalogTool[]>().notNull().default([]),
@@ -74,7 +122,11 @@ export const catalogItems = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    check("catalog_items_type", sql`${table.type} in ('mcp')`),
+    check("catalog_items_type", sql`${table.type} in ('mcp', 'http_api')`),
+    check(
+      "catalog_items_spec",
+      sql`(${table.type} = 'http_api') = (${table.specId} is not null)`
+    ),
     check("catalog_items_access", sql`${table.access} in ('all', 'selected')`),
     check(
       "catalog_items_credential_mode",
@@ -164,4 +216,5 @@ export const oauthFlows = pgTable(
 );
 
 export type CatalogItem = typeof catalogItems.$inferSelect;
+export type ApiSpec = typeof apiSpecs.$inferSelect;
 export type Connection = typeof connections.$inferSelect;

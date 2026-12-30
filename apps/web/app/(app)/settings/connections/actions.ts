@@ -4,6 +4,7 @@ import {
   checkCatalogItem,
   disconnectMine,
   getCatalogItem,
+  secretOf,
   setCatalogToken,
   setMyLogin,
   startMySignIn,
@@ -40,8 +41,8 @@ export type SaveResult =
   | { ok: false; problem: "refused" | "failed" | "invalid" };
 
 /**
- * Saves the user's token, header value, or login and password, then checks the server with them. An empty secret
- * keeps a working one — a login may change alone; a refused one must be replaced.
+ * Saves the user's token, header or parameter value, key in the address, or login and password, then checks the
+ * server with them. An empty secret keeps a working one — a login may change alone; a refused one must be replaced.
  */
 export const saveMine = async (
   catalogId: string,
@@ -58,7 +59,10 @@ export const saveMine = async (
     .trim()
     .max(4000)
     .safeParse(input.secret ?? "");
-  if (!secret.success) {
+  if (
+    !secret.success ||
+    (secret.data && secretOf(item, secret.data) === null)
+  ) {
     return { ok: false, problem: "invalid" };
   }
   const canKeep = server.connection?.status === "active";

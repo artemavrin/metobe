@@ -186,7 +186,7 @@ docs/
 
 1. Схема `catalog_items`, `connections`, `oauth_flows`, `mailboxes`. `search_backends` — со вторым поисковым бэкендом: пока SearXNG настраивается в `system_settings.policies` (`web-settings.ts`).
 2. `@metobe/core/mcp`: `@ai-sdk/mcp`, allowlist, префиксы, `approval_policy`.
-3. Коннекторы: ✓ `email` в `@metobe/core/mailboxes` (nodemailer и imapflow, пресеты, `verify`, SSRF-guard); `http_api` (авторизация, генерация тулов из OpenAPI) — не сделан, модуль `connectors` с ним и появится.
+3. Коннекторы: ✓ `email` в `@metobe/core/mailboxes` (nodemailer и imapflow, пресеты, `verify`, SSRF-guard); ✓ `http_api` по описанию OpenAPI (2026-12-17, D53, ARCHITECTURE §17.8): компилятор `core/api-spec.ts`, вызов `core/api-call.ts`, тулы и проверка `core/api-tools.ts`, хранение описаний `core/api-specs.ts` (таблица `api_specs`, миграция `0071_http_api`).
 4. `request_connection` + форма в ленте + `POST /api/connections`. ✓ Предупреждение о пароле в composer и в правке сообщения (`lib/secret-hint.ts`).
 5. `web_search` / `web_fetch` на SearXNG, `source-url`-части, карточка источников.
 6. UI каталога, «Мои подключения», карточки вызовов тулов и подтверждения — прототипы P4, P8.

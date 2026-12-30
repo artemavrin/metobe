@@ -38,6 +38,7 @@ import { EditRow } from "@/components/settings/edit-row";
 import { Row, Rows, Section } from "@/components/settings/rows";
 import { standingOf } from "@/lib/my-connections";
 import type { Standing } from "@/lib/my-connections";
+import { fitsBase } from "@/lib/path-key";
 
 import { leaveMine, saveMine, signInMine } from "./actions";
 
@@ -88,10 +89,16 @@ const useStatusLine = (server: MyServer, standing: Standing) => {
     .join(" · ");
 };
 
-/** The field a server asks for, named as it knows it: a header's name, a password, a token. */
+/** The field a server asks for, named as it knows it: a header's or a parameter's name, a password, a token. */
 const secretLabelOf = (server: MyServer, t: T) => {
   if (server.auth === "header") {
     return server.headerName ?? t("headerValue");
+  }
+  if (server.auth === "query") {
+    return server.queryName ?? t("key");
+  }
+  if (server.auth === "path") {
+    return t("pathKey");
   }
   return server.auth === "basic" ? t("password") : t("token");
 };
@@ -121,6 +128,9 @@ const useCredentialEditor = (
     }
     if (!(secret.trim() || keep)) {
       return basic ? t("errors.passwordMissing") : t("errors.valueMissing");
+    }
+    if (server.auth === "path" && !fitsBase(secret, server.base)) {
+      return t("errors.pathInvalid", { base: server.base ?? "" });
     }
     return null;
   };
