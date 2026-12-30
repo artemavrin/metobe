@@ -26,9 +26,14 @@ import { getSlotModel } from "./model-slots";
 const WINDOW_SHARE = 0.5;
 /** A window not stated: read as Anthropic's default trigger would — 100k tokens. */
 const DEFAULT_WINDOW = 200_000;
-/** A summary is long by design (it replaces the chat), and may take its time on a slow model. */
-const MAX_OUTPUT_TOKENS = 4000;
-const TIMEOUT_MS = 120_000;
+/**
+ * A summary is long by design (it replaces the chat), and may take its time on a slow model. The limit is well over
+ * the length the prompt asks for: a repeated compaction carries the earlier summary over, and one cut off is lost.
+ * Only what is written is paid for. A model with a small window is asked for a quarter of it at most.
+ */
+const MAX_OUTPUT_TOKENS = 32_000;
+const OUTPUT_SHARE = 0.25;
+const TIMEOUT_MS = 300_000;
 
 export type CompactResult =
   | { ok: true; message: ChatMessage }
@@ -56,12 +61,16 @@ const summarize = async (
   locale: string,
   part: string,
   earlier: string | null,
-  automatic: boolean
+  automatic: boolean,
+  contextWindow: number | null
 ) => {
   const call = {
     abortSignal: AbortSignal.timeout(TIMEOUT_MS),
     instructions: compactInstructions(locale),
-    maxOutputTokens: MAX_OUTPUT_TOKENS,
+    maxOutputTokens: Math.min(
+      MAX_OUTPUT_TOKENS,
+      Math.floor((contextWindow ?? DEFAULT_WINDOW) * OUTPUT_SHARE)
+    ),
     maxRetries: automatic ? 0 : 1,
     model,
     prompt: compactPrompt(part, earlier),
@@ -105,10 +114,14 @@ const summarizeAll = async (run: {
         run.locale,
         part,
         summary,
-        run.automatic
+        run.automatic,
+        run.model.contextWindow
       );
       const text = result.text.trim();
-      const complete = text.length > 0 && result.finishReason === "stop";
+      // One cut off at the limit is kept: most of the chat's summary is worth more to it than none.
+      const complete =
+        text.length > 0 &&
+        (result.finishReason === "stop" || result.finishReason === "length");
       // oxlint-disable-next-line eslint/no-await-in-loop -- recorded as it happens, so a failure later still counts this
       await recordRun({
         chatId: run.chatId,

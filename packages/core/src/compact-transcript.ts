@@ -227,7 +227,7 @@ export const compactInstructions = (locale: string) => {
     `5. ${answer} — the user's preferences on format, tone, units and length.`,
     `6. ${messages} — every message of the user, one line each, in order.`,
     `7. ${open} — what is unfinished, or was asked last and not yet done.`,
-    "Answer with the summary only, in markdown, at most about 1200 words. Do not call tools.",
+    "Answer with the summary only, in markdown, at most about 5000 words. Do not call tools.",
   ].join("\n");
 };
 
