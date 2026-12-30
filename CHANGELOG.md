@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.7](https://github.com/artemavrin/metobe/compare/v0.11.6...v0.11.7) (2026-12-30)
+
+
+### Bug Fixes
+
+* **chat:** bound tool history and compact over-budget conversations ([#156](https://github.com/artemavrin/metobe/issues/156)) ([57b93fa](https://github.com/artemavrin/metobe/commit/57b93faae120d6fa0d7fcb164ad0c48fa6afb8c3))
+
 ## [0.11.6](https://github.com/artemavrin/metobe/compare/v0.11.5...v0.11.6) (2026-12-21)
 
 
