@@ -189,7 +189,7 @@ describe.skipIf(!URL)("automatic chat compaction", () => {
 
   it.each([
     ["   ", "stop"],
-    ["Часть итога", "length"],
+    ["", "length"],
   ] as const)(
     "never advances history on a failed summary (%s)",
     async (text, reason) => {
@@ -205,6 +205,26 @@ describe.skipIf(!URL)("automatic chat compaction", () => {
       expect(await chat.listMessages(chatId)).toHaveLength(6);
     }
   );
+
+  it("keeps a summary cut off at the limit", async () => {
+    respond(() => Promise.resolve(reply("Часть итога", "length")));
+    expect(await automatic()).toMatchObject({ ok: true });
+    expect(await chat.listMessages(chatId)).toHaveLength(7);
+  });
+
+  // A repeated compaction carries the earlier summary over: on production it did not fit in 4000 tokens.
+  // A long chat's summary may run to tens of thousands.
+  it("leaves room for a summary that has grown over several compactions", async () => {
+    language.mockResolvedValue(
+      new MockLanguageModelV4({
+        doGenerate: ({ maxOutputTokens = 0 }) =>
+          Promise.resolve(
+            reply("Длинный итог", maxOutputTokens >= 30_000 ? "stop" : "length")
+          ),
+      })
+    );
+    expect(await service.compactChat(run())).toMatchObject({ ok: true });
+  });
 
   it("still lets a manual summary include tools and the last answer", async () => {
     const model = respond(() => Promise.resolve(reply("Весь итог")));
